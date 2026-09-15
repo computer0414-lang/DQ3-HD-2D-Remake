@@ -1,0 +1,1375 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<title>地圖攻略</title>
+
+<style>
+    * {
+        box-sizing: border-box;
+        user-select: none;
+    }
+
+    body {
+        margin: 0;
+        height: 100vh;
+        font-family: Arial, "Microsoft JhengHei", sans-serif;
+        background: #1e1e1e;
+        color: white;
+        overflow: hidden;
+    }
+
+    /* =================================
+       整體
+    ================================= */
+    #app {
+        display: flex;
+        width: 100%;
+        height: 100vh;
+    }
+
+
+    /* =================================
+       左側 UI
+       固定大小，不會跟著地圖縮放
+    ================================= */
+    #sidebar {
+        flex: 0 0 220px;
+        width: 100px;
+        height: 100vh;
+
+        background: #282828;
+        padding: 15px;
+
+        overflow-y: auto;
+
+        border-right: 1px solid #444;
+
+        z-index: 1000;
+    }
+
+    #sidebar h2 {
+        margin-top: 0;
+        text-align: center;
+        font-size: 20px;
+    }
+
+
+    /* 地圖按鈕 */
+    .map-item {
+    position: relative;
+
+    margin-bottom: 2px;
+    padding: 6px 8px;
+
+    background: #353535;
+
+    border: 2px solid transparent;
+    border-radius: 8px;
+
+    cursor: pointer;
+
+    transition: 0.2s;
+
+    overflow: hidden;
+}
+
+    .map-item:hover {
+        background: #444;
+    }
+
+    .map-item.active {
+        border-color: #00aaff;
+        background: #3d3d3d;
+    }
+
+    .map-name {
+        text-align: center;
+        font-size: 18px;
+        margin: -5px 0;
+    }
+    .map-name {
+   	 position: relative;
+
+   	 text-align: center;
+   	 font-size: 18px;
+   	 margin: -5px 0;
+
+    	z-index: 1;
+	}
+
+	.map-name span {
+   	 position: relative;
+   	 z-index: 2;
+	}
+
+	.progress-bar {
+   	 position: absolute;
+
+   	 left: 0;
+   	 top: 0;
+
+   	 width: 100%;
+   	 height: 100%;
+
+   	 background: transparent;
+
+   	 z-index: 1;
+	}
+
+	.progress-fill {
+   	 width: 0%;
+    	height: 100%;
+
+    	background: rgba(0, 200, 100, 0.45);
+
+    	transition: width 0.3s;
+    }
+
+
+    /* =================================
+       右側地圖區
+    ================================= */
+    #mapArea {
+        position: relative;
+
+        flex: 1;
+
+        width: calc(100% - 220px);
+        height: 100vh;
+
+        overflow: hidden;
+
+        background: #111;
+
+        cursor: grab;
+    }
+
+    #mapArea.dragging {
+        cursor: grabbing;
+    }
+
+
+    /* =================================
+       地圖容器
+    ================================= */
+    #mapContainer {
+        position: absolute;
+
+        left: 0;
+        top: 0;
+
+        transform-origin: 0 0;
+
+        user-select: none;
+    }
+
+
+    /* =================================
+       地圖
+    ================================= */
+    #mainMap {
+        display: block;
+
+        max-width: none;
+        max-height: none;
+
+        user-select: none;
+        pointer-events: none;
+    }
+
+
+    /* =================================
+       右下角座標
+    ================================= */
+    #coordinate {
+        position: fixed;
+
+        right: 15px;
+        bottom: 15px;
+
+        background: rgba(0, 0, 0, 0.8);
+
+        color: #fff;
+
+        padding: 10px 15px;
+
+        border-radius: 6px;
+
+        font-size: 16px;
+
+        font-family: Consolas, monospace;
+
+        pointer-events: none;
+
+        z-index: 9999;
+    }
+
+
+    /* =================================
+       縮放倍率
+    ================================= */
+     #markerCanvas {
+
+        position: absolute;
+
+        left: 0;
+        top: 0;
+
+        width: 100%;
+        height: 100%;
+
+        pointer-events: none;
+
+        z-index: 500;
+    }
+#markerTooltip {
+    position: fixed;
+    display: none;
+
+    background: rgba(0, 0, 0, 0.85);
+    color: #fff;
+
+    padding: 6px 10px;
+    border-radius: 5px;
+
+    font-size: 20px;
+
+    pointer-events: none;
+    z-index: 10000;
+
+    white-space: nowrap;
+}
+
+</style>
+</head>
+
+
+<body>
+
+<div id="app">
+
+
+    <!-- =================================
+         左側 UI
+    ================================= -->
+
+    <div id="sidebar">
+
+        <h2>地圖</h2>
+
+
+        <div class="map-item active"
+             data-map="亞里亞罕城•1樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>亞里亞罕城•1樓</span>
+        </div>
+        </div>
+
+
+        <div class="map-item active"
+             data-map="亞里亞罕城•2樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>亞里亞罕城•2樓</span>
+        </div>
+        </div>
+
+        <div class="map-item active"
+             data-map="亞里亞罕城•地下1樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>亞里亞罕城•地下1樓</span>
+        </div>
+        </div>
+
+       <div class="map-item active"
+             data-map="亞里亞罕.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>亞里亞罕</span>
+        </div>
+        </div>
+
+       <div class="map-item active"
+             data-map="徽章公館.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>徽章公館</span>
+        </div>
+        </div>
+
+
+    </div>
+
+
+
+    <!-- =================================
+         右側地圖
+    ================================= -->
+
+    <div id="mapArea">
+
+    <div id="mapContainer">
+
+        <img
+            id="mainMap"
+            src="亞里亞罕城•1樓.png"
+            draggable="false"
+        >
+
+    </div>
+
+    <!-- ICON 專用畫布 -->
+    <canvas id="markerCanvas"></canvas>
+
+</div>
+
+
+
+<!-- 座標 -->
+
+<div id="coordinate">
+    X: - &nbsp; Y: -
+</div>
+<div id="markerTooltip"></div>
+
+<!-- 縮放倍率 -->
+
+<div id="zoomInfo">
+    Zoom: 100%
+</div>
+
+
+
+<script>
+
+const mapArea = document.getElementById("mapArea");
+
+const mapContainer = document.getElementById("mapContainer");
+
+const mainMap = document.getElementById("mainMap");
+
+const coordinate = document.getElementById("coordinate");
+
+const zoomInfo = document.getElementById("zoomInfo");
+
+const mapItems = document.querySelectorAll(".map-item");
+const markerCanvas = document.getElementById("markerCanvas");
+const markerCtx = markerCanvas.getContext("2d");
+let currentMapFile = "亞里亞罕城•1樓.png";
+const markerTooltip =
+    document.getElementById("markerTooltip");
+
+const MARKERS = {
+
+    "亞里亞罕城•1樓.png": 
+    [
+        {  x: 666 , y: 1253 , text: "亞里亞罕" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "亞里亞罕.png"            },
+	{  x: 1011 , y: 926 , text: "亞里亞罕" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "亞里亞罕.png"            },
+        {  x: 883 , y: 949 , text: "亞里亞罕城•地下1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "亞里亞罕城•地下1樓.png"  },
+        {  x: 761 , y: 254 , icon: "金幣.png" , text: "26G"  	    },
+        {  x: 628 , y: 392 , icon: "金幣.png" , text: "9G"          },
+        {  x: 400 , y: 1268 , icon: "金幣.png" , text: "7G"         },
+        {  x: 823 , y: 1151 , icon: "金幣.png" , text: "6G"         },
+        {  x: 464 , y: 1096 , icon: "藥草.png" , text: "藥草"       },
+        {  x: 913 , y: 492 , icon: "盾牌.png" , text: "鍋蓋"        },
+        {  x: 898 , y: 690 , icon: "種子.png" , text: "守護種子"    },
+        {  x: 808 , y: 1141 , icon: "小徽章.png" , text: "小徽章"   },
+    ],
+
+
+    "亞里亞罕城•2樓.png": [
+
+        {
+            x: 100,
+            y: 100,
+            text: "2樓 NPC"
+        }
+
+    ],
+
+
+    "亞里亞罕城•地下1樓.png": [
+
+        {
+            x: 300,
+            y: 200,
+            text: "地下入口"
+        }
+
+    ],
+
+    "徽章公館.png": [
+
+        {  x: 339 , y: 204 , text: "亞里亞罕" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "亞里亞罕.png"             },
+        {  x: 519 , y: 487 , icon: "其它.png" , text: "小徽章獎勵清單"                                              },
+
+    ],
+
+
+    "亞里亞罕.png": [
+
+         {  x: 240 , y: 973 , text: "大地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "大地圖.png"             },
+         {  x: 662 , y: 1283 , text: "大地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "大地圖.png"           },
+         {  x: 917 , y: 1187 , text: "徽章公館" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "徽章公館.png"            },
+         {  x: 358 , y: 1095 , icon: "種子.png" , text: "力量種子<br>(2F右側房間抽屜)"                      },
+         {  x: 321 , y: 1095 , icon: "金幣.png" , text: "50G<br>(2F左側邊房間抽屜)"                         },
+         {  x: 373 , y: 1113 , icon: "藥草.png" , text: "藥草<br>(1F右上角木桶)"                            },
+         {  x: 679 , y: 1005 , icon: "藥草.png" , text: "藥草"                                              },
+         {  x: 518 , y: 1140 , icon: "藥草.png" , text: "藥草<br>(1F左下角房間掛在牆上的袋子)"              },
+         {  x: 583 , y: 1140 , icon: "藥草.png" , text: "藥草<br>(2F右下角房間的罐子)"                      },
+         {  x: 498 , y: 1140 , icon: "金幣.png" , text: "12G<br>(2F左下角房間掛在牆上的袋子)"               },
+         {  x: 563 , y: 1140 , icon: "金幣.png" , text: "6G<br>(2F右下角房間的罐子)"                        },
+         {  x: 479 , y: 1081 , icon: "頭盔.png" , text: "皮帽<br>(2F左上角房間的櫃子)"                      },
+         {  x: 1039 , y: 1203 , icon: "聖水.png" , text: "聖水<br>(椅子底下)"                                 },
+    ]
+
+};
+
+/* =========================================
+   儲存 / 讀取 ICON 點擊狀態
+========================================= */
+
+const MARKER_STORAGE_KEY = "mapMarkerClickedStates";
+
+
+function getMarkerKey(mapFile, marker) {
+
+    return [
+        mapFile,
+        marker.x,
+        marker.y,
+        marker.icon || "",
+        marker.text || ""
+    ].join("|");
+}
+
+
+function saveMarkerStates() {
+
+    const states = {};
+
+    for (const mapFile in MARKERS) {
+
+        const markers = MARKERS[mapFile];
+
+        for (const marker of markers) {
+
+            const key =
+                getMarkerKey(mapFile, marker);
+
+            if (marker.clicked) {
+                states[key] = true;
+            }
+        }
+    }
+
+    localStorage.setItem(
+        MARKER_STORAGE_KEY,
+        JSON.stringify(states)
+    );
+}
+
+
+function loadMarkerStates() {
+
+    const saved =
+        localStorage.getItem(
+            MARKER_STORAGE_KEY
+        );
+
+    if (!saved) {
+        return;
+    }
+
+
+    let states;
+
+    try {
+
+        states = JSON.parse(saved);
+
+    } catch (error) {
+
+        return;
+    }
+
+
+    for (const mapFile in MARKERS) {
+
+        const markers = MARKERS[mapFile];
+
+        for (const marker of markers) {
+
+            const key =
+                getMarkerKey(mapFile, marker);
+
+            marker.clicked =
+                states[key] === true;
+        }
+    }
+}
+
+
+loadMarkerStates();
+updateMapProgress();
+function updateMapProgress() {
+
+    for (const item of mapItems) {
+
+        const mapFile = item.dataset.map;
+
+        const markers =
+            MARKERS[mapFile] || [];
+
+        // 只計算 ICON
+        const icons =
+            markers.filter(marker => marker.icon);
+
+        const total = icons.length;
+
+        const clicked =
+            icons.filter(marker => marker.clicked).length;
+
+        const progress =
+            total > 0
+                ? (clicked / total) * 100
+                : 0;
+
+        const fill =
+            item.querySelector(".progress-fill");
+
+        if (fill) {
+            fill.style.width =
+                progress + "%";
+        }
+    }
+}function updateMapProgress() {
+
+    for (const item of mapItems) {
+
+        const mapFile = item.dataset.map;
+
+        const markers =
+            MARKERS[mapFile] || [];
+
+        // 只計算 ICON
+        const icons =
+            markers.filter(marker => marker.icon);
+
+        const total = icons.length;
+
+        const clicked =
+            icons.filter(marker => marker.clicked).length;
+
+        const progress =
+            total > 0
+                ? (clicked / total) * 100
+                : 0;
+
+        const fill =
+            item.querySelector(".progress-fill");
+
+        if (fill) {
+            fill.style.width =
+                progress + "%";
+        }
+    }
+}
+
+/* =========================================
+   地圖狀態
+========================================= */
+
+let scale = 1;
+
+let posX = 0;
+let posY = 0;
+
+let isDragging = false;
+
+let startMouseX = 0;
+let startMouseY = 0;
+
+let startPosX = 0;
+let startPosY = 0;
+
+
+
+/* =========================================
+   更新地圖位置
+========================================= */
+
+function updateMap() {
+
+    mapContainer.style.transform =
+        `translate(${posX}px, ${posY}px) scale(${scale})`;
+
+    zoomInfo.innerHTML =
+        "Zoom: " + Math.round(scale * 100) + "%";
+        drawMarkers();
+}
+
+const markerImages = {};
+
+function getMarkerImage(src) {
+
+    if (!markerImages[src]) {
+
+        const img = new Image();
+
+        img.onload = function () {
+            drawMarkers();
+        };
+
+        img.src = src;
+
+        markerImages[src] = img;
+    }
+
+    return markerImages[src];
+}
+function drawMarkers() {
+
+    markerCtx.clearRect(
+        0,
+        0,
+        markerCanvas.width,
+        markerCanvas.height
+    );
+
+    const markers =
+        MARKERS[currentMapFile] || [];
+
+    const iconSize = 12;
+
+
+    for (const marker of markers) {
+
+        
+
+        const screenX =
+            posX + marker.x * scale;
+
+        const screenY =
+            posY + marker.y * scale;
+
+
+        /* =================================
+           純文字
+        ================================= */
+
+        if (!marker.icon && marker.text) {
+
+            const fontSize =
+                marker.fontSize || 20;
+
+            markerCtx.font =
+                `${marker.fontWeight || "bold"} ${fontSize}px Arial`;
+
+            markerCtx.textAlign = "center";
+            markerCtx.textBaseline = "middle";
+
+            // 白色外框
+            markerCtx.lineWidth = 1;
+            markerCtx.strokeStyle =
+                marker.outlineColor || "white";
+
+            markerCtx.strokeText(
+                marker.text,
+                screenX,
+                screenY
+            );
+
+            // 綠色文字
+            markerCtx.fillStyle =
+                marker.textColor || "green";
+
+            markerCtx.fillText(
+                marker.text,
+                screenX,
+                screenY
+            );
+
+            continue;
+        }
+
+
+        /* =================================
+           ICON
+        ================================= */
+
+        if (!marker.icon) {
+            continue;
+        }
+
+
+        // 畫面外的 ICON 不繪製
+        if (
+            screenX < -iconSize ||
+            screenX > markerCanvas.width + iconSize ||
+            screenY < -iconSize ||
+            screenY > markerCanvas.height + iconSize
+        ) {
+            continue;
+        }
+
+
+        const img =
+            getMarkerImage(marker.icon);
+
+
+        if (img.complete) {
+
+            // 已點擊 → 變灰
+            if (marker.clicked) {
+
+                markerCtx.filter =
+                    "grayscale(100%)";
+
+            } else {
+
+                markerCtx.filter =
+                    "none";
+            }
+            
+            markerCtx.beginPath();
+            markerCtx.arc(
+    		screenX,
+    		screenY,
+    		iconSize / 2 + 1,
+    		0,
+    		Math.PI * 2
+	    );
+
+		markerCtx.lineWidth = 0.8;
+		markerCtx.strokeStyle = "white";
+		markerCtx.stroke();
+
+            markerCtx.drawImage(
+                img,
+
+                screenX - iconSize / 2,
+                screenY - iconSize / 2,
+
+                iconSize,
+                iconSize
+            );
+
+
+            // 還原
+            markerCtx.filter = "none";
+        }
+    }
+}function resizeMarkerCanvas() {
+    markerCanvas.width = mapArea.clientWidth;
+    markerCanvas.height = mapArea.clientHeight;
+
+    drawMarkers();
+}
+
+resizeMarkerCanvas();
+
+/* =========================================
+   地圖載入完成
+========================================= */
+
+mainMap.addEventListener("load", function() {
+
+    /*
+       每次載入 / 切換地圖後
+       自動讓整張地圖完整顯示
+    */
+
+    fitMapToScreen();
+    resizeMarkerCanvas();
+    coordinate.innerHTML =
+        "X: - &nbsp; Y: -";
+
+});
+
+
+
+/* =========================================
+   左側切換地圖
+========================================= */
+
+mapItems.forEach(item => {
+
+    item.addEventListener("click", function() {
+
+        const mapFile =
+            this.dataset.map;
+            currentMapFile = mapFile;
+
+        /*
+           切換圖片
+        */
+
+        mainMap.src = mapFile;
+        drawMarkers();
+
+        /*
+           移除 active
+        */
+
+        mapItems.forEach(i => {
+
+            i.classList.remove("active");
+
+        });
+
+
+        /*
+           設定目前選取
+        */
+
+        this.classList.add("active");
+
+    });
+
+});
+
+/* =========================================
+   點擊 ICON → 灰色 / 恢復
+========================================= */
+
+mapArea.addEventListener("click", function(event) {
+
+    const rect = mapArea.getBoundingClientRect();
+
+    const mouseX =
+        event.clientX - rect.left;
+
+    const mouseY =
+        event.clientY - rect.top;
+
+    const markers =
+        MARKERS[currentMapFile] || [];
+
+
+    for (const marker of markers) {
+
+        const screenX =
+            posX + marker.x * scale;
+
+        const screenY =
+            posY + marker.y * scale;
+
+        const distanceX =
+            mouseX - screenX;
+
+        const distanceY =
+            mouseY - screenY;
+
+        const distance =
+            Math.sqrt(
+                distanceX * distanceX +
+                distanceY * distanceY
+            );
+
+
+        /* =========================
+           點擊文字 → 切換地圖
+        ========================= */
+
+        if (!marker.icon && marker.linkMap) {
+
+            if (distance <= 15) {
+
+                currentMapFile =
+                    marker.linkMap;
+
+                mainMap.src =
+                    marker.linkMap;
+
+                mapItems.forEach(i => {
+
+                    i.classList.remove("active");
+
+                    if (
+                        i.dataset.map ===
+                        marker.linkMap
+                    ) {
+                        i.classList.add("active");
+                    }
+
+                });
+
+                return;
+            }
+
+            continue;
+        }
+
+
+        /* =========================
+           純文字 → 不做任何事情
+        ========================= */
+
+        if (!marker.icon) {
+            continue;
+        }
+
+
+        /* =========================
+           點擊 ICON
+        ========================= */
+
+        if (distance <= 9) {
+
+            marker.clicked =
+                !marker.clicked;
+
+            // 儲存點擊紀錄
+            saveMarkerStates();
+
+            // 更新左側進度條
+            updateMapProgress();
+
+            // 重新繪製 ICON
+            drawMarkers();
+
+            return;
+        }
+
+    }
+
+});
+
+/* =========================================
+   滑鼠滾輪縮放
+========================================= */
+function checkMarkerHover(event) {
+
+    const rect = mapArea.getBoundingClientRect();
+
+    const mouseX = event.clientX - rect.left;
+    const mouseY = event.clientY - rect.top;
+
+    const markers = MARKERS[currentMapFile] || [];
+
+    for (const marker of markers) {
+
+        // 純文字不顯示備註
+        if (!marker.icon) {
+            continue;
+        }
+
+        const screenX = posX + marker.x * scale;
+        const screenY = posY + marker.y * scale;
+
+        const distanceX = mouseX - screenX;
+        const distanceY = mouseY - screenY;
+
+        const distance =
+            Math.sqrt(
+                distanceX * distanceX +
+                distanceY * distanceY
+            );
+
+        if (distance <= 9) {
+
+            markerTooltip.innerHTML = marker.text;
+
+            markerTooltip.style.left =
+                (event.clientX + 15) + "px";
+
+            markerTooltip.style.top =
+                (event.clientY + 15) + "px";
+
+            markerTooltip.style.display = "block";
+
+            return;
+        }
+    }
+
+    markerTooltip.style.display = "none";
+}
+
+
+mapArea.addEventListener("wheel", function(event) {
+
+    event.preventDefault();
+
+
+    /*
+       滑鼠目前位置
+    */
+
+    const rect =
+        mapArea.getBoundingClientRect();
+
+
+    const mouseX =
+        event.clientX - rect.left;
+
+    const mouseY =
+        event.clientY - rect.top;
+
+
+    /*
+       滑鼠所在的原始地圖座標
+    */
+
+    const mapX =
+        (mouseX - posX) / scale;
+
+    const mapY =
+        (mouseY - posY) / scale;
+
+
+    /*
+       滾輪方向
+    */
+
+    const zoomSpeed = 1.15;
+
+
+    if (event.deltaY < 0) {
+
+        scale *= zoomSpeed;
+
+    } else {
+
+        scale /= zoomSpeed;
+
+    }
+
+
+    /*
+       限制縮放倍率
+    */
+
+    scale =
+        Math.max(0.1, Math.min(scale, 10));
+
+
+    /*
+       讓滑鼠位置保持不動
+    */
+
+    posX =
+        mouseX - mapX * scale;
+
+    posY =
+        mouseY - mapY * scale;
+
+
+    updateMap();
+
+});
+
+
+
+/* =========================================
+   左鍵拖曳地圖
+========================================= */
+
+mapArea.addEventListener("mousedown", function(event) {
+
+    /*
+       只允許左鍵
+    */
+
+    if (event.button !== 0) {
+        return;
+    }
+
+
+    isDragging = true;
+
+
+    startMouseX =
+        event.clientX;
+
+    startMouseY =
+        event.clientY;
+
+
+    startPosX =
+        posX;
+
+    startPosY =
+        posY;
+
+
+    mapArea.classList.add("dragging");
+
+});
+
+
+
+document.addEventListener("mousemove", function(event) {
+
+    if (!isDragging) {
+        return;
+    }
+
+
+    const dx =
+        event.clientX - startMouseX;
+
+    const dy =
+        event.clientY - startMouseY;
+
+
+    posX =
+        startPosX + dx;
+
+    posY =
+        startPosY + dy;
+
+
+    updateMap();
+
+});
+
+
+
+document.addEventListener("mouseup", function() {
+
+    isDragging = false;
+
+    mapArea.classList.remove("dragging");
+
+});
+
+
+
+/* =========================================
+   顯示地圖座標
+========================================= */
+
+mapArea.addEventListener("mousemove", function(event) {
+checkMarkerHover(event);
+
+    /*
+       地圖尚未載入
+    */
+
+    if (!mainMap.naturalWidth) {
+        return;
+    }
+
+    /*
+       地圖尚未載入
+    */
+
+    if (!mainMap.naturalWidth) {
+        return;
+    }
+
+
+    const rect =
+        mapArea.getBoundingClientRect();
+
+
+    /*
+       滑鼠相對於地圖區域的位置
+    */
+
+    const mouseX =
+        event.clientX - rect.left;
+
+    const mouseY =
+        event.clientY - rect.top;
+
+
+    /*
+       換算成原始圖片座標
+    */
+
+    const x =
+        Math.floor(
+            (mouseX - posX) / scale
+        );
+
+
+    const y =
+        Math.floor(
+            (mouseY - posY) / scale
+        );
+
+
+    /*
+       確認滑鼠是否真的在圖片範圍內
+    */
+
+    if (
+        x >= 0 &&
+        y >= 0 &&
+        x < mainMap.naturalWidth &&
+        y < mainMap.naturalHeight
+    ) {
+
+        coordinate.innerHTML =
+            "X: " + x +
+            " &nbsp; Y: " + y;
+
+    } else {
+
+        coordinate.innerHTML =
+            "X: - &nbsp; Y: -";
+
+    }
+
+});
+
+
+
+/* =========================================
+   滑鼠離開地圖區域
+========================================= */
+
+mapArea.addEventListener("mouseleave", function() {
+
+    coordinate.innerHTML =
+        "X: - &nbsp; Y: -";
+markerTooltip.style.display = "none";
+
+});
+
+
+
+
+/* =========================================
+   防止瀏覽器拖曳圖片
+========================================= */
+
+mainMap.addEventListener("dragstart", function(event) {
+
+    event.preventDefault();
+
+});
+
+
+
+/* =========================================
+   初始更新
+========================================= */
+
+/* =========================================
+   自動讓整張地圖完整顯示
+========================================= */
+
+function fitMapToScreen() {
+
+    // 確認圖片已經載入
+    if (
+        !mainMap.naturalWidth ||
+        !mainMap.naturalHeight
+    ) {
+        return;
+    }
+
+    // 取得右側地圖區域大小
+    const areaWidth =
+        mapArea.clientWidth;
+
+    const areaHeight =
+        mapArea.clientHeight;
+
+    // 取得原始圖片大小
+    const mapWidth =
+        mainMap.naturalWidth;
+
+    const mapHeight =
+        mainMap.naturalHeight;
+
+    /*
+       計算 X / Y 各自需要的縮放倍率
+    */
+    const scaleX =
+        areaWidth / mapWidth;
+
+    const scaleY =
+        areaHeight / mapHeight;
+
+    /*
+       取比較小的倍率
+       確保整張地圖都能放進畫面
+    */
+    scale =
+        Math.min(scaleX, scaleY);
+
+    /*
+       最低不要低於 10%
+    */
+    scale =
+        Math.max(scale, 0.1);
+
+    /*
+       計算縮放後的地圖大小
+    */
+    const displayWidth =
+        mapWidth * scale;
+
+    const displayHeight =
+        mapHeight * scale;
+
+    /*
+       讓地圖置中
+    */
+    posX =
+        (areaWidth - displayWidth) / 2;
+
+    posY =
+        (areaHeight - displayHeight) / 2;
+
+    /*
+       更新地圖
+    */
+    updateMap();
+}
+
+
+/* =========================================
+   初始載入
+========================================= */
+
+if (
+    mainMap.complete &&
+    mainMap.naturalWidth
+) {
+
+    fitMapToScreen();
+    resizeMarkerCanvas();
+
+} else {
+
+    updateMap();
+
+}
+
+
+/* =========================================
+   視窗大小改變時重新適應
+========================================= */
+
+window.addEventListener(
+    "resize",
+    function() {
+
+        fitMapToScreen();
+        resizeMarkerCanvas();
+    }
+);
+
+</script>
+
+</body>
+</html>
+
