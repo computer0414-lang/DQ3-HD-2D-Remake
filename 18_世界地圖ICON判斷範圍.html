@@ -1,0 +1,2672 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<title>地圖攻略</title>
+
+<style>
+    * {
+        box-sizing: border-box;
+        user-select: none;
+    }
+
+    body {
+        margin: 0;
+        height: 100vh;
+        font-family: Arial, "Microsoft JhengHei", sans-serif;
+        background: #1e1e1e;
+        color: white;
+        overflow: hidden;
+    }
+
+    /* =================================
+       整體
+    ================================= */
+    #app {
+        display: flex;
+        width: 100%;
+        height: 100vh;
+    }
+
+
+    /* =================================
+       左側 UI
+       固定大小，不會跟著地圖縮放
+    ================================= */
+    #sidebar {
+        flex: 0 0 260px;
+        width: 100px;
+        height: 100vh;
+
+        background: #282828;
+        padding: 15px;
+
+        overflow-y: auto;
+
+        border-right: 1px solid #444;
+
+        z-index: 1000;
+    }
+
+    #sidebar h2 {
+        margin-top: 0;
+        text-align: center;
+        font-size: 20px;
+    }
+
+
+    /* 地圖按鈕 */
+    .map-item {
+    position: relative;
+
+    margin-bottom: 2px;
+    padding: 2px 6px;
+
+    background: #353535;
+
+    border: 2px solid transparent;
+    border-radius: 8px;
+
+    cursor: pointer;
+
+    transition: 0.2s;
+
+    overflow: hidden;
+}
+
+    .map-item:hover {
+        background: #444;
+    }
+
+    .map-item.active {
+        border-color: #00aaff;
+        background: #3d3d3d;
+    }
+
+    .map-name {
+   	 position: relative;
+
+   	 text-align: center;
+   	 font-size: 14px;
+   	 margin: -5px 0;
+
+    	z-index: 1;
+	}
+
+	.map-name span {
+   	 position: relative;
+   	 z-index: 2;
+	}
+
+	.progress-bar {
+   	 position: absolute;
+
+   	 left: 0;
+   	 top: 0;
+
+   	 width: 100%;
+   	 height: 100%;
+
+   	 background: transparent;
+
+   	 z-index: 1;
+	}
+
+	.progress-fill {
+   	 width: 0%;
+    	height: 100%;
+
+    	background: rgba(0, 200, 100, 0.45);
+
+    	transition: width 0.3s;
+    }
+
+
+    /* =================================
+       右側地圖區
+    ================================= */
+    #mapArea {
+        position: relative;
+
+        flex: 1;
+
+        width: calc(100% - 220px);
+        height: 100vh;
+
+        overflow: hidden;
+
+        background: #111;
+
+        cursor: grab;
+    }
+
+    #mapArea.dragging {
+        cursor: grabbing;
+    }
+
+
+    /* =================================
+       地圖容器
+    ================================= */
+    #mapContainer {
+        position: absolute;
+
+        left: 0;
+        top: 0;
+
+        transform-origin: 0 0;
+
+        user-select: none;
+    }
+
+
+    /* =================================
+       地圖
+    ================================= */
+    #mainMap {
+        display: block;
+
+        max-width: none;
+        max-height: none;
+
+        user-select: none;
+        pointer-events: none;
+    }
+
+
+    /* =================================
+       右下角座標
+    ================================= */
+    #coordinate {
+        position: fixed;
+
+        right: 15px;
+        bottom: 15px;
+
+        background: rgba(0, 0, 0, 0.8);
+
+        color: #fff;
+
+        padding: 10px 15px;
+
+        border-radius: 6px;
+
+        font-size: 16px;
+
+        font-family: Consolas, monospace;
+
+        pointer-events: none;
+
+        z-index: 9999;
+    }
+
+
+    /* =================================
+       縮放倍率
+    ================================= */
+     #markerCanvas {
+
+        position: absolute;
+
+        left: 0;
+        top: 0;
+
+        width: 100%;
+        height: 100%;
+
+        pointer-events: none;
+
+        z-index: 500;
+    }
+#markerTooltip {
+    position: fixed;
+    display: none;
+
+    background: rgba(0, 0, 0, 0.85);
+    color: #fff;
+
+    padding: 6px 10px;
+    border-radius: 5px;
+
+    font-size: 20px;
+
+    pointer-events: none;
+    z-index: 10000;
+
+    white-space: nowrap;
+}
+
+</style>
+</head>
+
+
+<body>
+
+<div id="app">
+
+
+    <!-- =================================
+         左側 UI
+    ================================= -->
+
+    <div id="sidebar">
+
+        <h2>地圖</h2>
+
+       <div class="map-item "
+             data-map="世界地圖.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>世界地圖</span>
+        </div>
+        </div>
+       
+       <div class="map-item active"
+             data-map="大陸地圖.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>大陸地圖</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="亞里亞罕.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>亞里亞罕</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="亞里亞罕城•1樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>亞里亞罕城•1樓</span>
+        </div>
+        </div>
+
+
+        <div class="map-item "
+             data-map="亞里亞罕城•2樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>亞里亞罕城•2樓</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="亞里亞罕城•地下1樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>亞里亞罕城•地下1樓</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="徽章公館.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>徽章公館</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="草原祠堂.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>草原祠堂</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="地下水道.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>地下水道</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="海角洞窟•地下2樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>海角洞窟•地下2樓</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="海角洞窟•地下1樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>海角洞窟•地下1樓</span>
+        </div>
+        </div>
+ 
+        <div class="map-item "
+             data-map="納吉米塔•1樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>納吉米塔•1樓</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="納吉米塔•2樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>納吉米塔•2樓</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="納吉米塔•3樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>納吉米塔•3樓</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="納吉米塔•4樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>納吉米塔•4樓</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="納吉米塔•地下1樓•旅店.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>納吉米塔•地下1樓•旅店</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="萊貝.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>萊貝</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="小祠堂.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>小祠堂</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="誘導洞窟•外觀.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>誘導洞窟•外觀</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="誘導洞窟•地下1樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>誘導洞窟•地下1樓</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="誘導洞窟•地下2樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>誘導洞窟•地下2樓</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="誘導洞窟•地下3樓•1.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>誘導洞窟•地下3樓•1</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="誘導洞窟•地下3樓•2.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>誘導洞窟•地下3樓•2</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="誘導祠堂•地下1樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>誘導祠堂•地下1樓</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="誘導祠堂•1樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>誘導祠堂•1樓</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="羅馬利亞.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>羅馬利亞</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="羅馬利亞•怪物競技場.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>羅馬利亞•怪物競技場</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="羅馬利亞城•1樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>羅馬利亞城•1樓</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="羅馬利亞城•地下1樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>羅馬利亞城•地下1樓</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="羅馬利亞城•東塔.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>羅馬利亞城•東塔</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="羅馬利亞城•東塔•頂層.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>羅馬利亞城•東塔•頂層</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="羅馬利亞城•西塔.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>羅馬利亞城•西塔</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="羅馬利亞城•西塔•頂層.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>羅馬利亞城•西塔•頂層</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="羅馬利亞城•2樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>羅馬利亞城•2樓</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="羅馬利亞街道.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>羅馬利亞街道</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="羅馬利亞關口•1樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>羅馬利亞街關口•1樓</span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="哈薩市.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>哈薩市 </span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="香檳尼塔•1樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>香檳尼塔•1樓 </span>
+        </div>
+        </div>
+    
+        <div class="map-item "
+             data-map="香檳尼塔•2樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>香檳尼塔•2樓 </span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="香檳尼塔•3樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>香檳尼塔•3樓 </span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="香檳尼塔•4樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>香檳尼塔•4樓 </span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="香檳尼塔•5樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>香檳尼塔•5樓 </span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="香檳尼塔•6樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>香檳尼塔•6樓 </span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="挪尼爾.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>挪尼爾 </span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="艾爾芙族隱居鄉里.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>艾爾芙族隱居鄉里 </span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="艾爾芙女王之家.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>艾爾芙女王之家 </span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="地底湖•地下1樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>地底湖•地下1樓 </span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="地底湖•地下2樓•1.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>地底湖•地下2樓•1 </span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="地底湖•地下2樓•2.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>地底湖•地下2樓•2 </span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="地底湖•地下3樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>地底湖•地下3樓 </span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="地底湖•地下4樓.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>地底湖•地下4樓 </span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="安色蘭.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>安色蘭 </span>
+        </div>
+        </div>
+
+        <div class="map-item "
+             data-map="諾德洞窟.png">
+        <div class="map-name">
+        <div class="progress-bar">
+        <div class="progress-fill"></div>
+        </div>
+        <span>諾德洞窟 </span>
+        </div>
+        </div>
+
+    </div>
+
+
+
+    <!-- =================================
+         右側地圖
+    ================================= -->
+
+    <div id="mapArea">
+
+    <div id="mapContainer">
+
+        <img
+            id="mainMap"
+            src="大陸地圖.png"
+            draggable="false"
+        >
+
+    </div>
+
+    <!-- ICON 專用畫布 -->
+    <canvas id="markerCanvas"></canvas>
+
+</div>
+
+
+
+<!-- 座標 -->
+
+<div id="coordinate">
+    X: - &nbsp; Y: -
+</div>
+<div id="markerTooltip"></div>
+
+<!-- 縮放倍率 -->
+
+<div id="zoomInfo">
+    Zoom: 100%
+</div>
+
+
+
+<script>
+
+const mapArea = document.getElementById("mapArea");
+
+const mapContainer = document.getElementById("mapContainer");
+
+const mainMap = document.getElementById("mainMap");
+
+const coordinate = document.getElementById("coordinate");
+
+const zoomInfo = document.getElementById("zoomInfo");
+
+const mapItems = document.querySelectorAll(".map-item");
+const markerCanvas = document.getElementById("markerCanvas");
+const markerCtx = markerCanvas.getContext("2d");
+let currentMapFile = "大陸地圖.png";
+const markerTooltip =
+    document.getElementById("markerTooltip");
+
+const MARKERS = {
+
+
+    "大陸地圖.png": [
+
+        {  x: 471 , y: 591 , text: "亞里亞罕" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "亞里亞罕.png"                         },
+        {  x: 352 , y: 345 , text: "草原祠堂" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "草原祠堂.png"                         },
+        {  x: 314 , y: 668 , text: "海角洞窟•地下1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "海角洞窟•地下1樓.png"       },
+        {  x: 382 , y: 582 , text: "納吉米塔•1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "納吉米塔•1樓.png"               },
+        {  x: 315 , y: 235 , text: "萊貝" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "萊貝.png"                                 },
+        {  x: 693 , y: 544 , text: "小祠堂" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "小祠堂.png"                             },
+        {  x: 715 , y: 490 , text: "誘導洞窟•外觀" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "誘導洞窟•外觀.png"             },
+ 
+        {  x: 439 , y: 619 , icon: "星星.png" , text: "藥草、解毒草、活力種子"                          },
+        {  x: 409 , y: 652 , icon: "星星.png" , text: "檜木棒、聖水*2"                                  },
+        {  x: 345 , y: 467 , icon: "星星.png" , text: "瑪努哈草、藥草*2、力量種子"                      },
+        {  x: 271 , y: 530 , icon: "星星.png" , text: "棍棒、鍋蓋、43G"                                 },
+        {  x: 186 , y: 552 , icon: "星星.png" , text: "功夫裝、皮帽、銅劍"                              },
+        {  x: 62 , y: 449 , icon: "星星.png" , text: "解毒草*3、神奇果實、瑪努哈草"                     },     
+        {  x: 173 , y: 330 , icon: "星星.png" , text: "奇美拉之翼、上等藥草、幸運種子*2"                },  
+        {  x: 288 , y: 237 , icon: "隱藏.png" , text: "神聖短刀<br>(隱藏地點)"                          }, 
+        {  x: 360 , y: 561 , icon: "隱藏.png" , text: "甲殼鎧<br>(隱藏地點)"                            },
+        {  x: 630 , y: 246 , icon: "星星.png" , text: "毒蛾鱗粉、奇美拉之翼"                            },
+        {  x: 525 , y: 471 , icon: "星星.png" , text: "速度種子、解毒草*3、力量種子"                    },
+        {  x: 713 , y: 601 , icon: "星星.png" , text: "聖水*2、花斑蛛絲"                                }, 
+        {  x: 644 , y: 411 , icon: "隱藏.png" , text: "滿月戒指、魔導士法杖<br>(隱藏地點)"              },
+        
+    ],     
+
+    "世界地圖.png": [
+
+        {  x: 187 , y: 330 , text: "誘導祠堂•1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "誘導祠堂•1樓.png"                },
+        {  x: 196 , y: 314 , text: "羅馬利亞" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "羅馬利亞.png"                          },        
+        {  x: 192 , y: 298 , text: "羅馬利亞街道" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "羅馬利亞街道.png"                  },
+        {  x: 154 , y: 271 , text: "羅馬利亞關口•1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "羅馬利亞關口•1樓.png"        },
+        {  x: 231 , y: 153 , text: "哈薩市" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "哈薩市.png"                              },
+        {  x: 121 , y: 231 , text: "香檳尼塔•1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "香檳尼塔•1樓.png"                },
+        {  x: 207 , y: 100 , text: "挪尼爾" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "挪尼爾.png"                              },
+        {  x: 125 , y: 120 , text: "艾爾芙族隱居鄉里" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "艾爾芙族隱居鄉里.png"          },
+        {  x: 114 , y: 127 , text: "地底湖•地下1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "地底湖•地下1樓.png"            },
+        {  x: 297 , y: 383 , text: "安色蘭" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "安色蘭.png"                              },
+        {  x: 321 , y: 371 , text: "諾德洞窟" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "諾德洞窟.png"                          },
+
+        {  x: 191 , y: 285  , icon: "星星.png" , text: "解毒草*2、<br>滿月草*3"                                        },
+        {  x: 191 , y: 275 , icon: "隱藏.png" , text: "解毒草*2、上等藥草<br>(隱藏地點)<br>(森林裏的石堆)"             },
+        {  x: 240 , y: 280 , icon: "星星.png" , text: "銅劍*2、<br>皮鎧*2、<br>鱗盾"                                   },    
+        {  x: 268 , y: 212 , icon: "隱藏.png" , text: "1020G(右側掛在樹幹上的袋子)、<br>小徽章(罐子)"                  }, 
+        {  x: 353 , y: 102 , icon: "星星.png" , text: "皮披風、<br>鐵矛、<br>世界樹之葉"                               },
+        {  x: 265 , y: 113 , icon: "隱藏.png" , text: "怪物(雲雲霧)、<br>兔子尾巴(桶子)"                               },
+        {  x: 243 , y: 113 , icon: "星星.png" , text: "智力種子*2、<br>活力種子*3"                                     },
+        {  x: 282 , y: 149 , icon: "星星.png" , text: "244G、<br>解毒草*4、<br>木帽"                                   },
+        {  x: 227 , y: 196 , icon: "隱藏.png" , text: "怪物(霍布頓)、<br>瑪努哈草(同一根樹下的後面罐子)"               },
+        {  x: 203 , y: 227 , icon: "星星.png" , text: "幸運種子、<br>藥草*2、<br>上等藥草"                             },
+        {  x: 222 , y: 134 , icon: "星星.png" , text: "旅人服、<br>羽毛帽、<br>毒蛾鱗粉"                               },
+        {  x: 184 , y: 145 , icon: "星星.png" , text: "耳語之蜜*2、<br>上等藥草2、<br>奇美拉之翼"                      },
+        {  x: 162 , y: 179 , icon: "星星.png" , text: "鐵製圍裙、<br>包頭巾、<br>速度種子*2"                           },
+        {  x: 145 , y: 162 , icon: "隱藏.png" , text: "聖賢聖水(掛在樹幹上的袋子)、<br>怪物(梅林林)"                   },
+        {  x: 128 , y: 219 , icon: "星星.png" , text: "解毒草*4、<br>藥草*3"                                           },
+        {  x: 100 , y: 286 , icon: "星星.png" , text: "奇美拉之翼*2、<br>神奇果實、<br>力量種子*2"                     },
+        {  x: 111 , y: 245 , icon: "星星.png" , text: "花斑蛛絲、<br>瑪努哈草*3、<br>滿月草"                           },
+        {  x: 183 , y: 93 , icon: "星星.png" , text: "374G、<br>木帽、<br>聖水*3"                                      },
+        {  x: 170 , y: 118 , icon: "隱藏.png" , text: "怪物(米魯拉)、<br>香袋(左側罐子)"                               },
+        {  x: 162 , y: 126 , icon: "星星.png" , text: "滿月草*2、<br>生命果實"                                         },
+        {  x: 133 , y: 136 , icon: "星星.png" , text: "智力種子、<br>瑪努哈草*3"                                       },
+        {  x: 283 , y: 324 , icon: "星星.png" , text: "鎖子甲、<br>聖水*3、<br>尖刺鞭"                                 },
+        {  x: 275 , y: 335 , icon: "隱藏.png" , text: "龍鱗、<br>小徽章、<br>守護種子"                                 },
+        {  x: 238 , y: 321 , icon: "星星.png" , text: "神奇果實、<br>生命果實、<br>耳語之蜜*2"                         },
+        {  x: 306 , y: 376 , icon: "星星.png" , text: "花斑蛛絲、<br>藥草*2"                                           },
+        {  x: 277 , y: 366 , icon: "星星.png" , text: "羽毛帽*2、<br>包頭巾*4、<br>絲織長袍"                           },
+        {  x: 286 , y: 421 , icon: "星星.png" , text: "奇美拉之翼、<br>皮披風、<br>銀色念珠"                           },
+        {  x: 284 , y: 466 , icon: "隱藏.png" , text: "怪物(阿丈)"                                                     },
+        {  x: 279 , y: 449 , icon: "星星.png" , text: "短褲*2、<br>鐵爪、<br>功夫裝"                                   },
+        {  x: 259 , y: 430 , icon: "星星.png" , text: "解毒草*4、<br>力量種子"                                         },
+        {  x: 224 , y: 403 , icon: "星星.png" , text: "耳語之蜜*2、<br>解毒草*4、<br>特效藥草"                         },
+        {  x: 160 , y: 393 , icon: "星星.png" , text: "銅劍*3、<br>鱗盾*2、<br>皮鎧*2"                                 },
+        {  x: 116 , y: 451 , icon: "星星.png" , text: "皮披風、<br>知識帽子、<br>魔導士法杖"                           },
+        {  x: 135 , y: 475 , icon: "隱藏.png" , text: "巴依奇爾米恩、<br>怪物(霍波波)、<br>(僅傍晚出現)"               },
+        {  x: 171 , y: 449  , icon: "星星.png" , text: "金項鍊、<br>紅寶石手環"                                        },
+        {  x: 167 , y: 444  , icon: "星星.png" , text: "邁向資產階級之路、<br>開運之書、<br>774G"                      },
+
+    ],
+
+
+    "亞里亞罕城•1樓.png": 
+    [
+        {  x: 666 , y: 1253 , text: "亞里亞罕" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "亞里亞罕.png"                         },
+	{  x: 1011 , y: 926 , text: "亞里亞罕" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "亞里亞罕.png"                         },
+        {  x: 883 , y: 949 , text: "亞里亞罕城•地下1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "亞里亞罕城•地下1樓.png"    },
+        {  x: 672 , y: 751 , text: "亞里亞罕城•2樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "亞里亞罕城•2樓.png"            },
+        {  x: 921 , y: 890 , text: "紅門(上鎖)" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                                                   },    
+        {  x: 464 , y: 1001 , text: "紅門(上鎖)" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                                                  },
+        {  x: 582 , y: 375 , text: "紅門(上鎖)" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                                                   },
+        {  x: 895 , y: 1119 , text: "紅門(上鎖)" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                                                  },
+        {  x: 468 , y: 753 , text: "藍門(上鎖)" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                                                   },
+
+        {  x: 761 , y: 254 , icon: "金幣.png" , text: "26G"  	    },
+        {  x: 628 , y: 392 , icon: "金幣.png" , text: "9G"          },
+        {  x: 400 , y: 1268 , icon: "金幣.png" , text: "7G"         },
+        {  x: 823 , y: 1151 , icon: "金幣.png" , text: "6G"         },
+        {  x: 464 , y: 1096 , icon: "藥草.png" , text: "藥草"       },
+        {  x: 913 , y: 492 , icon: "盾牌.png" , text: "鍋蓋"        },
+        {  x: 898 , y: 690 , icon: "種子.png" , text: "守護種子"                   },
+        {  x: 668 , y: 330 , icon: "種子.png" , text: "神奇種子<br> (石像背後)"    },
+        {  x: 808 , y: 1141 , icon: "小徽章.png" , text: "小徽章"   },
+        {  x: 480 , y: 890 , icon: "藥草.png" , text: "耳語之蜜"    },
+        {  x: 409 , y: 246 , icon: "飾品.png" , text: "清醒戒指"    },
+        {  x: 851 , y: 1136 , icon: "香袋.png" , text: "香袋"       },
+         
+    ],
+
+
+    "亞里亞罕城•2樓.png": [
+
+        {  x: 660 , y: 1087 , text: "亞里亞罕城•1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "亞里亞罕城•1樓.png"                         },
+
+        {  x: 331 , y: 933 , icon: "鎧甲.png" , text: "旅人服<br>(櫃子)"                          },
+
+    ],
+
+
+    "亞里亞罕城•地下1樓.png": [
+
+        {  x: 750 , y: 262 , text: "亞里亞罕城•1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "亞里亞罕城•1樓.png"                         },
+        {  x: 893 , y: 982 , text: "地下水道" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "地下水道.png"                                       },
+        {  x: 890 , y: 1204 , text: "紅門(上鎖)" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                                                               },
+
+        {  x: 771 , y: 516 , icon: "藥草.png" , text: "藥草"           },
+        {  x: 950 , y: 907 , icon: "藥草.png" , text: "上等藥草"       },
+
+    ],
+
+    "徽章公館.png": [
+
+        {  x: 339 , y: 204 , text: "亞里亞罕" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "亞里亞罕.png"                                        },
+        {  x: 519 , y: 487 , icon: "其它.png" , text: "小徽章獎勵清單"                                              },
+
+    ],
+
+
+    "亞里亞罕.png": [
+
+         {  x: 240 , y: 973 , text: "大陸地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "大陸地圖.png"                              },
+         {  x: 1104 , y: 973 , text: "大陸地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "大陸地圖.png"                             },
+         {  x: 662 , y: 1283 , text: "大陸地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "大陸地圖.png"                             },
+         {  x: 917 , y: 1187 , text: "徽章公館" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "徽章公館.png"                             },
+         {  x: 842 , y: 631 , text: "亞里亞罕城•1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "亞里亞罕城•1樓.png"                },
+         {  x: 660 , y: 752 , text: "亞里亞罕城•1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "亞里亞罕城•1樓.png"                },         
+
+         {  x: 358 , y: 1095 , icon: "種子.png" , text: "力量種子<br>(2F右側房間抽屜)"                     					 },
+         {  x: 383 , y: 682 , icon: "種子.png" , text: "生命果實<br>(2F上方木桶)"                          					 },
+
+         {  x: 321 , y: 1095 , icon: "金幣.png" , text: "50G<br>(2F左側邊房間抽屜)"                       					 },
+         {  x: 498 , y: 1140 , icon: "金幣.png" , text: "12G<br>(2F左下角房間掛在牆上的袋子)"              					 },
+         {  x: 563 , y: 1140 , icon: "金幣.png" , text: "6G<br>(2F右下角房間的罐子)"                      				         },
+         {  x: 440 , y: 940 , icon: "金幣.png" , text: "31G"                        },
+
+         {  x: 373 , y: 1113 , icon: "藥草.png" , text: "藥草<br>(1F右上角木桶)"                           					 },
+         {  x: 679 , y: 1005 , icon: "藥草.png" , text: "藥草"                                            				         },
+         {  x: 518 , y: 1140 , icon: "藥草.png" , text: "藥草<br>(1F左下角房間掛在牆上的袋子)"            					 },
+         {  x: 583 , y: 1140 , icon: "藥草.png" , text: "藥草<br>(2F右下角房間的罐子)"                    					 },
+         {  x: 1056 , y: 867 , icon: "藥草.png" , text: "解毒草<br>(樹下)"                                 					 },
+         {  x: 495 , y: 623 , icon: "藥草.png" , text: "藥草<br>(牆角)"                                 					 },         
+
+         {  x: 479 , y: 1081 , icon: "頭盔.png" , text: "皮帽<br>(2F左上角房間的櫃子)"                     			 		 },
+        
+         {  x: 379 , y: 874 , icon: "鎧甲.png" , text: "功夫裝<br>(桌子右邊一點的地上)"                     			 		 },
+
+         {  x: 1039 , y: 1203 , icon: "聖水.png" , text: "聖水<br>(椅子底下)"                          						 },
+         {  x: 1078 , y: 1124 , icon: "聖水.png" , text: "魔法聖水<br>(屋內右下角罐子)<br>(休息至晚上才能進入屋內)"                              },
+         {  x: 718 , y: 936 , icon: "聖水.png" , text: "聖水"                                             					 },
+
+         {  x: 494 , y: 939 , icon: "奇美拉之翼.png" , text: "奇美拉之翼"                                   					 },
+         {  x: 352 , y: 733 , icon: "奇美拉之翼.png" , text: "奇美拉之翼<br>(1F 木桶內)"                   					 },
+
+         {  x: 404 , y: 677 , icon: "飾品.png" , text: "龍麟"                                             					 },
+
+         {  x: 363 , y: 682 , icon: "其它.png" , text: "特典寶箱"                                          					 },
+
+         {  x: 1030 , y: 1063 , icon: "小徽章.png" , text: "小徽章<br>(2F上方書櫃)<br>(休息至晚上才能進入屋內)"                                  },
+    ],
+
+   "草原祠堂.png": [
+
+        {  x: 445 , y: 824 , text: "大陸地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "大陸地圖.png"                         },
+        {  x: 105 , y: 558 , text: "大陸地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "大陸地圖.png"                         },
+        {  x: 245 , y: 133 , text: "大陸地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "大陸地圖.png"                         },
+        {  x: 757 , y: 536 , text: "大陸地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "大陸地圖.png"                         },
+        {  x: 297 , y: 385 , text: "地下水道" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "地下水道.png"                         },
+        {  x: 527 , y: 439 , text: "上鎖" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                                                        },
+
+        {  x: 235 , y: 655 , icon: "小徽章.png" , text: "小徽章"                          },
+        {  x: 428 , y: 517 , icon: "金幣.png" , text: "12G"                               },
+
+    ],
+
+   "地下水道.png": [
+
+        {  x: 287 , y: 144 , text: "草原祠堂" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "草原祠堂.png"                      },
+        {  x: 218 , y: 785 , text: "海角洞窟•地下2樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "海角洞窟•地下2樓.png"    },
+        {  x: 646 , y: 780 , text: "亞里亞罕城•地下1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "亞里亞罕城•地下1樓.png"},
+        {  x: 344 , y: 782 , text: "納吉米塔•1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "納吉米塔•1樓.png"            },
+
+        {  x: 261 , y: 242 , text: "紅門(上鎖)" , fontSize: 15 , fontWeight: "normal" , textColor: "BLUE" , outlineColor: "white"                                               },
+  
+        {  x: 399 , y: 207 , icon: "寶箱.png" , text: "113G"                               },
+        {  x: 252 , y: 277 , icon: "寶箱.png" , text: "木帽"                               },  
+        {  x: 274 , y: 277 , icon: "寶箱.png" , text: "速度種子"                           },
+
+    ],
+
+   "海角洞窟•地下2樓.png": [
+
+        {  x: 606 , y: 431 , text: "地下水道" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "地下水道.png"                     },
+        {  x: 210 , y: 504 , text: "海角洞窟•地下1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "海角洞窟•地下1樓.png"   },
+
+        {  x: 402 , y: 333 , icon: "寶箱.png" , text: "守護種子"                          },
+        {  x: 724 , y: 387 , icon: "寶箱.png" , text: "旅人服"                            },   
+        {  x: 342 , y: 484 , icon: "寶箱.png" , text: "藥草"                              },         
+        {  x: 395 , y: 660 , icon: "寶箱.png" , text: "76g"                               },
+
+    ],
+
+   "海角洞窟•地下1樓.png": [
+
+        {  x: 516 , y: 767 , text: "海角洞窟•地下2樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "海角洞窟•地下2樓.png"   },
+        {  x: 169 , y: 510 , text: "大陸地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "大陸地圖.png"                         },
+
+    ],
+
+    "納吉米塔•1樓.png": [
+
+        {  x: 429 , y: 797 , text: "地下水道" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "地下水道.png"                                  },
+        {  x: 433 , y: 843 , text: "大陸地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "大陸地圖.png"                                  },    
+        {  x: 159 , y: 564 , text: "大陸地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "大陸地圖.png"                                  },
+        {  x: 698 , y: 564 , text: "大陸地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "大陸地圖.png"                                  },
+        {  x: 430 , y: 135 , text: "大陸地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "大陸地圖.png"                                  },
+        {  x: 302 , y: 437 , text: "納吉米塔•地下1樓•旅店" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "納吉米塔•地下1樓•旅店.png"},
+        {  x: 595 , y: 389 , text: "納吉米塔•2樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "納吉米塔•2樓.png"                    },
+
+        {  x: 313 , y: 380 , icon: "藥草.png" , text: "解毒草"                              },
+        {  x: 257 , y: 305 , icon: "寶箱.png" , text: "奇美拉之翼"                          },
+
+    ],
+
+    "納吉米塔•地下1樓•旅店.png": [
+
+        {  x: 495 , y: 525 , text: "納吉米塔•1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "納吉米塔•1樓.png"                     }, 
+
+    ],
+
+    "納吉米塔•2樓.png": [
+
+        {  x: 648 , y: 376 , text: "納吉米塔•1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "納吉米塔•1樓.png"                     }, 
+        {  x: 175 , y: 554 , text: "納吉米塔•3樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "納吉米塔•3樓.png"                     },
+        {  x: 643 , y: 291 , text: "納吉米塔•3樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "納吉米塔•3樓.png"                     },
+
+        {  x: 431 , y: 595 , icon: "寶箱.png" , text: "小徽章"                          },
+        {  x: 308 , y: 239 , icon: "寶箱.png" , text: "皮盾"                            },
+
+    ],
+
+    "納吉米塔•3樓.png": [
+
+        {  x: 220 , y: 757 , text: "納吉米塔•2樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "納吉米塔•2樓.png"                     }, 
+        {  x: 505 , y: 301 , text: "納吉米塔•2樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "納吉米塔•2樓.png"                     }, 
+        {  x: 334 , y: 761 , text: "納吉米塔•4樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "納吉米塔•4樓.png"                     },
+        {  x: 307 , y: 607 , text: "納吉米塔•4樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "納吉米塔•4樓.png"                     },
+ 
+        {  x: 374 , y: 305 , icon: "寶箱.png" , text: "迴旋鏢"                          },
+        {  x: 487 , y: 660 , icon: "寶箱.png" , text: "小徽章"                          },
+ 
+    ],
+
+    "納吉米塔•4樓.png": [
+
+        {  x: 414 , y: 804 , text: "納吉米塔•3樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "納吉米塔•3樓.png"                     }, 
+        {  x: 365 , y: 517 , text: "納吉米塔•3樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "納吉米塔•3樓.png"                     },
+
+        {  x: 436 , y: 583 , text: "紅門(上鎖)" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                      },
+        
+        {  x: 359 , y: 370 , icon: "書.png" , text: "頑皮百科"                          },
+        {  x: 462 , y: 351 , icon: "寶箱.png" , text: "奇美拉之翼"                      },
+        {  x: 428 , y: 389 , icon: "NPC.png" , text: "盜賊的鑰匙"                       },
+
+    ],
+
+    
+    "萊貝.png": [
+
+        {  x: 635 , y: 799 , text: "大陸地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "大陸地圖.png"                                   }, 
+        {  x: 351 , y: 799 , text: "大陸地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "大陸地圖.png"                                   },
+        {  x: 56 , y: 342 , text: "大陸地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "大陸地圖.png"                                    },
+        {  x: 519 , y: 166 , text: "大陸地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "大陸地圖.png"                                   },
+        {  x: 795 , y: 636 , text: "大陸地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "大陸地圖.png"                                   },
+
+        {  x: 575 , y: 307 , text: "紅門(上鎖)" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                                                            },
+
+        {  x: 746 , y: 518 , icon: "聖水.png" , text: "聖水"                       },
+        {  x: 671 , y: 664 , icon: "金幣.png" , text: "210G<br>(推動石頭後尋得)"   },
+        {  x: 540 , y: 660 , icon: "藥草.png" , text: "藥草"                       },
+        {  x: 576 , y: 322 , icon: "種子.png" , text: "活力種子"                   },
+        {  x: 609 , y: 254 , icon: "種子.png" , text: "智力種子<br>(1F)"           },
+        {  x: 594 , y: 254 , icon: "頭盔.png" , text: "皮帽<br>(2F)"               },
+        {  x: 593 , y: 278 , icon: "NPC.png" , text: "魔法炸彈<br>(2F)"            },
+        {  x: 417 , y: 221 , icon: "書.png" , text: "力量的秘密       "            },
+        {  x: 356 , y: 462 , icon: "金幣.png" , text: "33G"                        },
+        {  x: 272 , y: 599 , icon: "種子.png" , text: "神奇果實<br>(1F)"           },
+        {  x: 256 , y: 595 , icon: "藥草.png" , text: "解毒草<br>(2F)"             },
+        {  x: 404 , y: 670 , icon: "武器.png" , text: "棍棒"                       },
+
+    ],
+
+    "小祠堂.png": [
+
+        {  x: 751 , y: 617 , text: "大陸地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "大陸地圖.png"                                   }, 
+        {  x: 548 , y: 535 , text: "紅門(上鎖)" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                                                            },
+
+        {  x: 255 , y: 320 , icon: "書.png" , text: "鞭子和迴旋鏢的書<br>(僅能閱讀)"                       },
+        {  x: 200 , y: 298 , icon: "奇美拉之翼.png" , text: "奇美拉之翼"                                   },
+        {  x: 216 , y: 298 , icon: "小徽章.png" , text: "小徽章"                                           },
+
+    ],
+
+    "誘導洞窟•外觀.png": [
+
+        {  x: 420 , y: 819 , text: "大陸地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "大陸地圖.png"                                   }, 
+        {  x: 411 , y: 170 , text: "誘導洞窟•地下1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "誘導洞窟•地下1樓.png"                 },
+
+    ],
+
+    "誘導洞窟•地下1樓.png": [
+
+        {  x: 737 , y: 726 , text: "誘導洞窟•外觀" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "誘導洞窟•外觀.png"                       },  
+        {  x: 199 , y: 151 , text: "誘導洞窟•地下2樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "誘導洞窟•地下2樓.png"                 },
+        
+    ],
+
+    "誘導洞窟•地下2樓.png": [
+
+        {  x: 466 , y: 581 , text: "誘導洞窟•地下1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "誘導洞窟•地下1樓.png"                 },
+        {  x: 450 , y: 503 , text: "誘導洞窟•地下3樓•1" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "誘導洞窟•地下3樓•1.png"           },  
+        {  x: 205 , y: 507 , text: "誘導洞窟•地下3樓•2" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "誘導洞窟•地下3樓•2.png"           },             
+
+        {  x: 375 , y: 420 , icon: "寶箱.png" , text: "兔子尾巴"                                           },    
+        {  x: 517 , y: 710 , icon: "寶箱.png" , text: "清醒戒指"                                           },
+        {  x: 515 , y: 297 , icon: "飾品.png" , text: "逃跑戒指"                                           },
+        {  x: 218 , y: 783 , icon: "種子.png" , text: "生命果實<br>(隱藏地點，在腳底下)"                   },
+        {  x: 210 , y: 693 , icon: "寶箱.png" , text: "143G"                                               },
+
+    ],
+
+    "誘導洞窟•地下3樓•1.png": [
+       
+        {  x: 483 , y: 433 , text: "誘導洞窟•地下2樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "誘導洞窟•地下2樓.png"                  },             
+
+        {  x: 508 , y: 799 , icon: "寶箱.png" , text: "鎖鏈鐮刀"                                           }, 
+        {  x: 456 , y: 330 , icon: "聖水.png" , text: "魔法聖水"                                           },   
+        {  x: 281 , y: 322 , icon: "金幣.png" , text: "32G"                                                },        
+
+    ],
+
+    "誘導洞窟•地下3樓•2.png": [
+       
+        {  x: 516 , y: 140 , text: "誘導洞窟•地下2樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "誘導洞窟•地下2樓.png"                  },             
+        {  x: 305 , y: 798 , text: "誘導祠堂•地下1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "誘導祠堂•地下1樓.png"                  },        
+
+        {  x: 556 , y: 353 , text: "紅門(上鎖)" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                                                             },
+        {  x: 480 , y: 353 , text: "紅門(上鎖)" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                                                             },       
+        {  x: 400 , y: 353 , text: "紅門(上鎖)" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                                                             },
+
+        {  x: 566 , y: 481 , icon: "寶箱.png" , text: "龜殼"                                               }, 
+        {  x: 472 , y: 481 , icon: "金幣.png" , text: "17G"                                                },    
+        {  x: 488 , y: 481 , icon: "種子.png" , text: "智力種子"                                           },    
+
+    ],
+
+    "誘導祠堂•地下1樓.png": [
+   
+        {  x: 603 , y: 766 , text: "誘導洞窟•地下3樓•2." , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "誘導洞窟•地下3樓•2.png"           },             
+        {  x: 161 , y: 249 , text: "誘導祠堂•1樓." , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "誘導祠堂•1樓.png"                         },        
+ 
+        {  x: 603 , y: 622 , text: "紅門(上鎖)" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                                                             },
+
+    ],
+
+    "誘導祠堂•1樓.png": [
+   
+        {  x: 423 , y: 710 , text: "誘導祠堂•地下1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "誘導祠堂•地下1樓.png"                  },             
+        {  x: 488 , y: 136 , text: "世界地圖." , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                                   },         
+
+        {  x: 449 , y: 726 , icon: "金幣.png" , text: "162G"                                               },
+        {  x: 337 , y: 809 , icon: "武器.png" , text: "迴旋鏢"                                             },
+        {  x: 446 , y: 429 , icon: "怪物.png" , text: "史萊姆"                                             },
+
+    ],
+
+    "羅馬利亞.png": [
+   
+        {  x: 433 , y: 833 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                                    },             
+        {  x: 220 , y: 551 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                                    },
+        {  x: 649 , y: 551 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                                    },
+        {  x: 311 , y: 741 , text: "羅馬利亞•怪物競技場" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "羅馬利亞•怪物競技場.png"            },
+        {  x: 434 , y: 175 , text: "羅馬利亞城•1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "羅馬利亞城•1樓.png"                      },
+
+        {  x: 374 , y: 769 , icon: "金幣.png" , text: "43G"                                                },
+        {  x: 240 , y: 669 , icon: "藥草.png" , text: "藥草"                                               },
+        {  x: 262 , y: 713 , icon: "藥草.png" , text: "藥草"                                               },
+        {  x: 519 , y: 739 , icon: "種子.png" , text: "幸運種子"                                           },
+        {  x: 564 , y: 595 , icon: "奇美拉之翼.png" , text: "奇美拉之翼"                                   }, 
+        {  x: 558 , y: 666 , icon: "藥草.png" , text: "滿月草<br>(1F)"                                     },   
+        {  x: 571 , y: 666 , icon: "鎧甲.png" , text: "皮鎧<br>(2F)"                                       },
+        {  x: 346 , y: 404 , icon: "金幣.png" , text: "113G"                                               }, 
+        {  x: 314 , y: 422 , icon: "小徽章.png" , text: "小徽章"                                           },
+        {  x: 296 , y: 377 , icon: "頭盔.png" , text: "包頭巾"                                             },
+        {  x: 592 , y: 400 , icon: "飾品.png" , text: "百折不撓之心"                                       },
+        {  x: 604 , y: 400 , icon: "書.png" , text: "茅塞頓開之書"                                         },
+        {  x: 515 , y: 181 , icon: "書.png" , text: "邁向資產階級之路<br>(火爐右邊)"                       },
+        {  x: 472 , y: 514 , icon: "怪物.png" , text: "米拉吉(晚上才遇的到)"                               },
+
+    ],
+
+    "羅馬利亞•怪物競技場.png": [
+   
+        {  x: 209 , y: 718 , text: "羅馬利亞" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "羅馬利亞.png"                                    },             
+        
+        {  x: 590 , y: 203 , icon: "金幣.png" , text: "135G"                                               },
+        {  x: 278 , y: 790 , icon: "種子.png" , text: "守護種子"                                           },
+        
+    ],
+
+    "羅馬利亞城•1樓.png": [
+   
+        {  x: 430 , y: 808 , text: "羅馬利亞" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "羅馬利亞.png"                                    },  
+        {  x: 334 , y: 765 , text: "羅馬利亞城•地下1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "羅馬利亞城•地下1樓.png"              },           
+        {  x: 454 , y: 270 , text: "上鎖(藍門)" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                                                             },           
+   
+        {  x: 519 , y: 659 , icon: "小徽章.png" , text: "小徽章<br>(水池下方)"                              },
+        {  x: 519 , y: 754 , icon: "藥草.png" , text: "瑪努哈草"                                            },  
+        {  x: 536 , y: 359 , icon: "金幣.png" , text: "26G"                                                 },
+        {  x: 319 , y: 359 , icon: "奇美拉之翼.png" , text: "奇美拉之翼"                                    },
+        {  x: 212 , y: 212 , icon: "種子.png" , text: "速度種子"                                            },
+        {  x: 493 , y: 773 , icon: "金幣.png" , text: "52G"                                                 },   
+        {  x: 606 , y: 190 , text: "羅馬利亞城•東塔" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "羅馬利亞城•東塔.png"                     },
+        {  x: 254 , y: 190 , text: "羅馬利亞城•西塔" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "羅馬利亞城•西塔.png"                     },
+        {  x: 429 , y: 456 , text: "羅馬利亞城•2樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "羅馬利亞城•2樓.png"                       },
+
+    ],
+
+    "羅馬利亞城•地下1樓.png": [
+   
+        {  x: 492 , y: 775 , text: "羅馬利亞城•1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "羅馬利亞城•1樓.png"                       },            
+
+        {  x: 426 , y: 332 , text: "上鎖" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                                                                    },
+    ],
+
+    "羅馬利亞城•東塔.png": [
+   
+        {  x: 499 , y: 233 , text: "羅馬利亞城•1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "羅馬利亞城•1樓.png"                       },            
+        {  x: 387 , y: 736 , text: "羅馬利亞城•東塔•頂層" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "羅馬利亞城•東塔•頂層.png"         },
+        
+    ],
+
+    "羅馬利亞城•東塔•頂層.png": [
+   
+        {  x: 405 , y: 738 , text: "羅馬利亞城•東塔" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "羅馬利亞城•東塔.png"                     },            
+        
+        {  x: 215 , y: 233 , icon: "書.png" , text: "滑頭之書"                                               },
+        {  x: 292 , y: 181 , icon: "鎧甲.png" , text: "皮披風"                                               },
+    ],
+
+    "羅馬利亞城•西塔.png": [
+   
+        {  x: 255 , y: 281 , text: "羅馬利亞城•1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "羅馬利亞城•1樓.png"                       },            
+        {  x: 423 , y: 736 , text: "羅馬利亞城•西塔•頂層" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "羅馬利亞城•西塔•頂層.png"         },   
+    ],
+
+    "羅馬利亞城•西塔•頂層.png": [
+  
+        {  x: 444 , y: 740 , text: "羅馬利亞城•西塔" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "羅馬利亞城•西塔.png"                     },            
+        {  x: 474 , y: 479 , text: "上鎖" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                                                                    },
+        
+    ],
+
+    "羅馬利亞城•2樓.png": [
+  
+        {  x: 427 , y: 679 , text: "羅馬利亞城•1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "羅馬利亞城•1樓.png"                       },            
+        
+        {  x: 334 , y: 773 , icon: "種子.png" , text: "力量種子"                                             },
+        {  x: 515 , y: 773 , icon: "金幣.png" , text: "14G"                                                  },
+        {  x: 623 , y: 182 , icon: "藥草.png" , text: "耳語之蜜"                                             },
+    ],
+
+    "羅馬利亞街道.png": [
+  
+        {  x: 437 , y: 827 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                                     }, 
+        {  x: 421 , y: 134 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                                     },           
+        
+        {  x: 300 , y: 206 , icon: "聖水.png" , text: "聖水"                                                 },
+     ],
+
+     "羅馬利亞關口•1樓.png": [
+  
+        {  x: 801 , y: 430 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                                     }, 
+        {  x: 707 , y: 627 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                                     },       
+ 
+        {  x: 542 , y: 549 , icon: "藥草.png" , text: "特效藥草"                                                 },
+        {  x: 686 , y: 487 , icon: "小徽章.png" , text: "小徽章"                                                 },
+        
+
+     ],
+
+     "哈薩市.png": [
+  
+        {  x: 97 , y: 452 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                                      }, 
+        {  x: 473 , y: 160 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                                     },       
+        {  x: 741 , y: 311 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                                     },
+        {  x: 415 , y: 822 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                                     },   
+
+        {  x: 583 , y: 269 , text: "酒館1F" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                                                                  },
+        {  x: 586 , y: 195 , text: "酒館2F" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                                                                  },
+        {  x: 686 , y: 496 , text: "紅門(上鎖)" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                                                              },
+
+        {  x: 668 , y: 278 , icon: "聖水.png" , text: "魔法聖水"                                                 },
+        {  x: 653 , y: 260 , icon: "香袋.png" , text: "香袋<br>(1F)"                                             },
+        {  x: 545 , y: 252 , icon: "小徽章.png" , text: "小徽章<br>(2F)"                                         },
+        {  x: 558 , y: 215 , icon: "頭盔.png" , text: "皮毛兜帽<br>(2F)"                                         },
+        {  x: 384 , y: 265 , icon: "小徽章.png" , text: "小徽章        "                                         },
+        {  x: 674 , y: 430 , icon: "鎧甲.png" , text: "短褲"                                                     },
+        {  x: 637 , y: 730 , icon: "金幣.png" , text: "56G"                                                      },
+        {  x: 723 , y: 690 , icon: "鎧甲.png" , text: "布衣"                                                     },
+        {  x: 738 , y: 690 , icon: "飾品.png" , text: "破毒項鍊"                                                 },     
+        {  x: 615 , y: 443 , icon: "飾品.png" , text: "清醒戒指(夜晚趁店主不在可得)"                             },
+        {  x: 628 , y: 443 , icon: "武器.png" , text: "毒針<br>(夜晚趁店主不在可得)"                             },
+        {  x: 348 , y: 203 , icon: "NPC.png" , text: "夜晚會出現一個骷髏頭<br>(效果未知)"                        },
+        {  x: 502 , y: 647 , icon: "怪物.png" , text: "霍伊米恩<br>(傍晚出現)"                                   },
+     ],
+
+     "香檳尼塔•1樓.png": [
+  
+        {  x: 83 , y: 500 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                                     }, 
+        {  x: 764 , y: 500 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                                    },       
+        {  x: 382 , y: 129 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                                    },
+        {  x: 392 , y: 824 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                                    },       
+        {  x: 432 , y: 617 , text: "香檳尼塔•2樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "香檳尼塔•2樓.png"                          },
+
+        {  x: 568 , y: 531 , icon: "武器.png" , text: "鎖鏈鐮刀"                                                  },
+        {  x: 443 , y: 374 , icon: "聖水.png" , text: "魔法聖水"                                                  },
+
+     ],
+
+     "香檳尼塔•2樓.png": [
+  
+        {  x: 422 , y: 622 , text: "香檳尼塔•1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "香檳尼塔•1樓.png"                           }, 
+        {  x: 685 , y: 356 , text: "香檳尼塔•3樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "香檳尼塔•3樓.png"                           },        
+
+        {  x: 650 , y: 516 , icon: "怪物.png" , text: "泡夫"                                                  },
+        {  x: 580 , y: 485 , icon: "武器.png" , text: "魔導師法杖"                                            },
+        {  x: 323 , y: 320 , icon: "金幣.png" , text: "48G"                                                   },
+        {  x: 365 , y: 281 , icon: "種子.png" , text: "守護種子"                                              },
+
+     ],
+
+     "香檳尼塔•3樓.png": [
+  
+        {  x: 689 , y: 362 , text: "香檳尼塔•2樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "香檳尼塔•2樓.png"                           }, 
+        {  x: 372 , y: 184 , text: "香檳尼塔•4樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "香檳尼塔•4樓.png"                           },        
+
+        {  x: 497 , y: 527 , icon: "寶箱.png" , text: "青銅盾"                                              },
+        {  x: 364 , y: 475 , icon: "金幣.png" , text: "1G"                                                  },
+        {  x: 384 , y: 475 , icon: "藥草.png" , text: "上等藥草"                                            },
+     ],
+
+     "香檳尼塔•4樓.png": [
+  
+        {  x: 356 , y: 228 , text: "香檳尼塔•3樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "香檳尼塔•3樓.png"                           }, 
+        {  x: 349 , y: 449 , text: "香檳尼塔•5樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "香檳尼塔•5樓.png"                           },        
+
+        {  x: 551 , y: 716 , icon: "金幣.png" , text: "33G"                                                  },
+        {  x: 212 , y: 605 , icon: "香袋.png" , text: "香袋"                                                 },
+        {  x: 258 , y: 551 , icon: "聖水.png" , text: "魔法聖水"                                             },        
+        {  x: 289 , y: 512 , icon: "寶箱.png" , text: "小徽章"                                               },  
+        {  x: 432 , y: 512 , icon: "寶箱.png" , text: "祈禱指環"                                             },
+
+     ],
+
+     "香檳尼塔•5樓.png": [
+  
+        {  x: 379 , y: 236 , text: "香檳尼塔•4樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "香檳尼塔•4樓.png"                           }, 
+        {  x: 79 , y: 490 , text: "香檳尼塔•4樓(單向)" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "香檳尼塔•4樓.png"                      },         
+        {  x: 770 , y: 490 , text: "香檳尼塔•4樓(單向)" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "香檳尼塔•4樓.png"                     },
+        {  x: 440 , y: 736 , text: "香檳尼塔•6樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "香檳尼塔•6樓.png"                           },
+
+     ],
+
+     "香檳尼塔•6樓.png": [
+  
+        {  x: 464 , y: 730 , text: "香檳尼塔•5樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "香檳尼塔•5樓.png"                           }, 
+        {  x: 767 , y: 481 , text: "香檳尼塔•4樓(單向)" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "香檳尼塔•4樓.png"                     },    
+
+        {  x: 282 , y: 355 , icon: "寶箱.png" , text: "重金屬戒指"                                            },
+        {  x: 576 , y: 360 , icon: "寶箱.png" , text: "紅寶石手環"                                            },
+
+     ],
+
+     "挪尼爾.png": [
+  
+        {  x: 575 , y: 806 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                                      }, 
+        {  x: 118 , y: 423 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                                      },
+        {  x: 427 , y: 164 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                                      },
+        {  x: 717 , y: 164 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                                      },
+        {  x: 784 , y: 587 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                                      },
+
+        {  x: 282 , y: 289 , icon: "金幣.png" , text: "22G"                                                    },
+        {  x: 340 , y: 563 , icon: "香袋.png" , text: "毒蛾鱗粉"                                               },
+        {  x: 601 , y: 262 , icon: "種子.png" , text: "力量種子"                                               },
+        {  x: 669 , y: 278 , icon: "藥草.png" , text: "特效藥草"                                               },     
+        {  x: 707 , y: 658 , icon: "藥草.png" , text: "滿月草<br>(樹下)"                                       },
+        {  x: 481 , y: 523 , icon: "小徽章.png" , text: "小徽章<br>(掛在牆上袋子上)<br>(2F)"                   },
+        {  x: 506 , y: 526 , icon: "鎧甲.png" , text: "皮腰帶<br>(2F)"                                         },
+        {  x: 473 , y: 575 , icon: "金幣.png" , text: "47G<br>(2F)"                                            },
+        {  x: 426 , y: 522 , icon: "武器.png" , text: "魔導士法杖<br>(2F)"                                     },
+        {  x: 123 , y: 626 , icon: "種子.png" , text: "速度種子<br>(1F)"                                       },
+        {  x: 136 , y: 626 , icon: "書.png" , text: "催人類下的故事<br>(2F)"                                   },
+        {  x: 146 , y: 665 , icon: "聖水.png" , text: "聖賢聖水<br>(2F)"                                       },
+        {  x: 237 , y: 468 , icon: "金幣.png" , text: "143G<br>牆角"                                           },
+
+     ],
+
+     "艾爾芙族隱居鄉里.png": [
+  
+        {  x: 514 , y: 822 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                           },
+        {  x: 188 , y: 822 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                           },
+        {  x: 120 , y: 723 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                           }, 
+        {  x: 120 , y: 568 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                           },        
+        {  x: 120 , y: 311 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                           },
+        {  x: 746 , y: 607 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                           },
+        {  x: 480 , y: 201 , text: "艾爾芙女王之家" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "艾爾芙女王之家.png"               },
+
+        {  x: 171 , y: 715 , icon: "怪物.png" , text: "怪物(飛翼鳥)"                                           },
+        {  x: 283 , y: 483 , icon: "小徽章.png" , text: "小徽章(石頭後面)"                                     },
+        {  x: 570 , y: 593 , icon: "金幣.png" , text: "66G"                                                    },
+        {  x: 398 , y: 319 , icon: "藥草.png" , text: "解毒草"                                                 },
+        {  x: 401 , y: 371 , icon: "小徽章.png" , text: "小徽章<br>(馬的右上方一點)"                           },
+        {  x: 332 , y: 226 , icon: "藥草.png" , text: "瑪努哈草"                                               },
+        {  x: 375 , y: 171 , icon: "種子.png" , text: "神奇果實"                                               },
+
+     ],
+
+     "艾爾芙女王之家.png": [
+  
+        {  x: 425 , y: 806 , text: "艾爾芙族隱居鄉里" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "艾爾芙族隱居鄉里.png"            },
+        {  x: 425 , y: 391 , text: "取得『夢境紅寶石』後可得『醒神粉』" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                             },
+     ],
+
+     "地底湖•地下1樓.png": [
+  
+        {  x: 486 , y: 305 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                            },
+        {  x: 709 , y: 790 , text: "地底湖•地下2樓•1" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "地底湖•地下2樓•1.png"        },
+        {  x: 428 , y: 796 , text: "地底湖•地下2樓•1" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "地底湖•地下2樓•1.png"        },
+        {  x: 308 , y: 821 , text: "地底湖•地下2樓•2" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "地底湖•地下2樓•2.png"        },        
+
+        {  x: 204 , y: 362 , icon: "寶箱.png" , text: "239G"                                               },
+        {  x: 577 , y: 418 , icon: "寶箱.png" , text: "小徽章"                                             },
+
+     ],
+
+     "地底湖•地下2樓•1.png": [
+  
+        {  x: 557 , y: 223 , text: "地底湖•地下1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "地底湖•地下1樓.png"             },
+        {  x: 61 , y: 207 , text: "地底湖•地下1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "地底湖•地下1樓.png"              },        
+
+        {  x: 352 , y: 648 , icon: "寶箱.png" , text: "閃避之衣"                                            },
+        {  x: 398 , y: 513 , icon: "怪物.png" , text: "奎因"                                                },
+
+     ],
+
+     "地底湖•地下2樓•2.png": [
+  
+        {  x: 734 , y: 758 , text: "地底湖•地下1樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "地底湖•地下1樓.png"             },
+        {  x: 166 , y: 728 , text: "地底湖•地下3樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "地底湖•地下3樓.png"             },
+        {  x: 509 , y: 699 , text: "HP、MP恢復" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                                                    },
+          
+        {  x: 576 , y: 164 , icon: "寶箱.png" , text: "破封項鍊"                                            },  
+        {  x: 147 , y: 226 , icon: "寶箱.png" , text: "鐵矛"                                                }, 
+
+      ],
+
+      "地底湖•地下3樓.png": [
+  
+        {  x: 776 , y: 607 , text: "地底湖•地下2樓•2" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "地底湖•地下2樓•2.png"        },
+        {  x: 551 , y: 286 , text: "地底湖•地下4樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "地底湖•地下4樓.png"              },        
+        {  x: 379 , y: 733 , text: "地底湖•地下4樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "地底湖•地下4樓.png"              },
+
+        {  x: 590 , y: 531 , icon: "寶箱.png" , text: "銀色念珠"                                            }, 
+        {  x: 573 , y: 540 , icon: "寶箱.png" , text: "沉睡法杖"                                            },   
+        {  x: 87 , y: 648 , icon: "寶箱.png" , text: "621G"                                                 },
+        {  x: 207 , y: 702 , icon: "寶箱.png" , text: "奇美拉之翼"                                          },
+
+      ],
+
+      "地底湖•地下4樓.png": [
+  
+        {  x: 460 , y: 241 , text: "地底湖•地下3樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "地底湖•地下3樓.png"              },
+        {  x: 189 , y: 760 , text: "地底湖•地下3樓" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "地底湖•地下3樓.png"              },         
+
+        {  x: 738 , y: 463 , icon: "寶箱.png" , text: "鋼鐵劍"                                              },
+        {  x: 555 , y: 483 , icon: "寶箱.png" , text: "夢境紅寶石、遺書"                                    },
+
+      ],
+
+      "安色蘭.png": [
+  
+        {  x: 450 , y: 132 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                            },
+        {  x: 475 , y: 828 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                            },
+        {  x: 161 , y: 537 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                            },
+        {  x: 692 , y: 517 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                            },     
+        {  x: 404 , y: 645 , text: "藍門(上鎖)" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                                                     },
+        {  x: 357 , y: 289 , text: "藍門(上鎖)" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                                                     },
+        {  x: 326 , y: 502 , text: "晚上開業" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                                                       },
+
+        {  x: 485 , y: 718 , icon: "種子.png" , text: "幸運種子"                                             },
+        {  x: 512 , y: 652 , icon: "飾品.png" , text: "怒火紋身"                                             },
+        {  x: 563 , y: 669 , icon: "香袋.png" , text: "毒蛾鱗粉"                                             },
+        {  x: 204 , y: 311 , icon: "怪物.png" , text: "馬奧爾"                                               },
+        {  x: 229 , y: 288 , icon: "香袋.png" , text: "香袋"                                                 },
+        {  x: 587 , y: 490 , icon: "金幣.png" , text: "7G"                                                   },     
+        {  x: 576 , y: 431 , icon: "金幣.png" , text: "28G"                                                  },
+        {  x: 493 , y: 254 , icon: "種子.png" , text: "活力種子"                                             },
+        {  x: 268 , y: 449 , icon: "飾品.png" , text: "泡泡襪(2F)"                                           },
+
+      ],
+
+      "諾德洞窟.png": [
+  
+        {  x: 69 , y: 397 , text: "世界地圖" , fontSize: 15 , fontWeight: "normal" , textColor: "green" , outlineColor: "white" , linkMap: "世界地圖.png"                              },
+        {  x: 259 , y: 458 , text: "紅門(上鎖)" , fontSize: 15 , fontWeight: "normal" , textColor: "blue" , outlineColor: "white"                                                      },
+
+        {  x: 437 , y: 605 , icon: "井.png" , text: "特效藥草、<br>生命果實、<br>(井內)"                     },
+        {  x: 378 , y: 580 , icon: "小徽章.png" , text: "小徽章"                                             },
+        {  x: 351 , y: 570 , icon: "寶箱.png" , text: "棍棒"                                                 },
+        {  x: 338 , y: 570 , icon: "寶箱.png" , text: "功夫裝"                                               },
+
+      ],
+
+};
+
+/* =========================================
+   儲存 / 讀取 ICON 點擊狀態
+========================================= */
+
+const MARKER_STORAGE_KEY = "mapMarkerClickedStates";
+
+
+function getMarkerKey(mapFile, marker) {
+
+    return [
+        mapFile,
+        marker.x,
+        marker.y,
+        marker.icon || "",
+        marker.text || ""
+    ].join("|");
+}
+
+
+function saveMarkerStates() {
+
+    const states = {};
+
+    for (const mapFile in MARKERS) {
+
+        const markers = MARKERS[mapFile];
+
+        for (const marker of markers) {
+
+            const key =
+                getMarkerKey(mapFile, marker);
+
+            if (marker.clicked) {
+                states[key] = true;
+            }
+        }
+    }
+
+    localStorage.setItem(
+        MARKER_STORAGE_KEY,
+        JSON.stringify(states)
+    );
+}
+
+
+function loadMarkerStates() {
+
+    const saved =
+        localStorage.getItem(
+            MARKER_STORAGE_KEY
+        );
+
+    if (!saved) {
+        return;
+    }
+
+
+    let states;
+
+    try {
+
+        states = JSON.parse(saved);
+
+    } catch (error) {
+
+        return;
+    }
+
+
+    for (const mapFile in MARKERS) {
+
+        const markers = MARKERS[mapFile];
+
+        for (const marker of markers) {
+
+            const key =
+                getMarkerKey(mapFile, marker);
+
+            marker.clicked =
+                states[key] === true;
+        }
+    }
+}
+
+
+loadMarkerStates();
+updateMapProgress();
+function updateMapProgress() {
+
+    for (const item of mapItems) {
+
+        const mapFile = item.dataset.map;
+
+        const markers =
+            MARKERS[mapFile] || [];
+
+        // 只計算 ICON
+        const icons =
+            markers.filter(marker => marker.icon);
+
+        const total = icons.length;
+
+        const clicked =
+            icons.filter(marker => marker.clicked).length;
+
+        const progress =
+            total > 0
+                ? (clicked / total) * 100
+                : 0;
+
+        const fill =
+            item.querySelector(".progress-fill");
+
+        if (fill) {
+            fill.style.width =
+                progress + "%";
+        }
+    }
+}
+
+/* =========================================
+   地圖狀態
+========================================= */
+
+let scale = 1;
+
+let posX = 0;
+let posY = 0;
+
+let isDragging = false;
+
+let startMouseX = 0;
+let startMouseY = 0;
+
+let startPosX = 0;
+let startPosY = 0;
+
+
+
+/* =========================================
+   更新地圖位置
+========================================= */
+
+function updateMap() {
+
+    mapContainer.style.transform =
+        `translate(${posX}px, ${posY}px) scale(${scale})`;
+
+    zoomInfo.innerHTML =
+        "Zoom: " + Math.round(scale * 100) + "%";
+        drawMarkers();
+}
+
+const markerImages = {};
+
+function getMarkerImage(src) {
+
+    if (!markerImages[src]) {
+
+        const img = new Image();
+
+        img.onload = function () {
+            drawMarkers();
+        };
+
+        img.src = src;
+
+        markerImages[src] = img;
+    }
+
+    return markerImages[src];
+}
+function drawMarkers() {
+
+    markerCtx.clearRect(
+        0,
+        0,
+        markerCanvas.width,
+        markerCanvas.height
+    );
+
+    const markers =
+        MARKERS[currentMapFile] || [];
+
+    const iconSize =
+    currentMapFile === "世界地圖.png"
+        ? 4 * scale
+        : 12 * scale;
+
+
+    for (const marker of markers) {
+
+        
+
+        const screenX =
+            posX + marker.x * scale;
+
+        const screenY =
+            posY + marker.y * scale;
+
+
+        /* =================================
+           純文字
+        ================================= */
+
+        if (!marker.icon && marker.text) {
+
+    const fontSize =
+        currentMapFile === "世界地圖.png"
+            ? (marker.fontSize || 20) * 0.8
+            : (marker.fontSize || 20);
+
+    markerCtx.font =
+        `${marker.fontWeight || "bold"} ${fontSize}px Arial`;
+
+            markerCtx.textAlign = "center";
+            markerCtx.textBaseline = "middle";
+
+            // 白色外框
+            markerCtx.lineWidth = 1;
+            markerCtx.strokeStyle =
+                marker.outlineColor || "white";
+
+            markerCtx.strokeText(
+                marker.text,
+                screenX,
+                screenY
+            );
+
+            // 綠色文字
+            markerCtx.fillStyle =
+                marker.textColor || "green";
+
+            markerCtx.fillText(
+                marker.text,
+                screenX,
+                screenY
+            );
+
+            continue;
+        }
+
+
+        /* =================================
+           ICON
+        ================================= */
+
+        if (!marker.icon) {
+            continue;
+        }
+
+
+        // 畫面外的 ICON 不繪製
+        if (
+            screenX < -iconSize ||
+            screenX > markerCanvas.width + iconSize ||
+            screenY < -iconSize ||
+            screenY > markerCanvas.height + iconSize
+        ) {
+            continue;
+        }
+
+
+        const img =
+            getMarkerImage(marker.icon);
+
+
+        if (img.complete) {
+
+            // 已點擊 → 變灰
+            if (marker.clicked) {
+
+                markerCtx.filter =
+                    "grayscale(100%)";
+
+            } else {
+
+                markerCtx.filter =
+                    "none";
+            }
+            
+            markerCtx.beginPath();
+            markerCtx.arc(
+    		screenX,
+    		screenY,
+    		iconSize / 2 + 1,
+    		0,
+    		Math.PI * 2
+	    );
+
+		markerCtx.lineWidth = 0.8;
+		markerCtx.strokeStyle = "white";
+		markerCtx.stroke();
+
+            markerCtx.drawImage(
+                img,
+
+                screenX - iconSize / 2,
+                screenY - iconSize / 2,
+
+                iconSize,
+                iconSize
+            );
+
+
+            // 還原
+            markerCtx.filter = "none";
+        }
+    }
+}function resizeMarkerCanvas() {
+    markerCanvas.width = mapArea.clientWidth;
+    markerCanvas.height = mapArea.clientHeight;
+
+    drawMarkers();
+}
+
+resizeMarkerCanvas();
+
+/* =========================================
+   地圖載入完成
+========================================= */
+
+mainMap.addEventListener("load", function() {
+
+    /*
+       每次載入 / 切換地圖後
+       自動讓整張地圖完整顯示
+    */
+
+    fitMapToScreen();
+    resizeMarkerCanvas();
+    coordinate.innerHTML =
+        "X: - &nbsp; Y: -";
+
+});
+
+
+
+/* =========================================
+   左側切換地圖
+========================================= */
+
+mapItems.forEach(item => {
+
+    item.addEventListener("click", function() {
+
+        const mapFile =
+            this.dataset.map;
+            currentMapFile = mapFile;
+
+        /*
+           切換圖片
+        */
+
+        mainMap.src = mapFile;
+        drawMarkers();
+
+        /*
+           移除 active
+        */
+
+        mapItems.forEach(i => {
+
+            i.classList.remove("active");
+
+        });
+
+
+        /*
+           設定目前選取
+        */
+
+        this.classList.add("active");
+
+    });
+
+});
+
+/* =========================================
+   點擊 ICON → 灰色 / 恢復
+========================================= */
+mapArea.addEventListener("mousemove", function(event) {
+
+    const rect = mapArea.getBoundingClientRect();
+
+    const mouseX = event.clientX - rect.left;
+    const mouseY = event.clientY - rect.top;
+
+    const markers = MARKERS[currentMapFile] || [];
+
+    let overLink = false;
+
+    for (const marker of markers) {
+
+        // =========================
+        // 超連結文字
+        // =========================
+
+        if (!marker.icon && marker.linkMap) {
+
+            const screenX =
+                posX + marker.x * scale;
+
+            const screenY =
+                posY + marker.y * scale;
+
+            const fontSize =
+    currentMapFile === "世界地圖.png"
+        ? (marker.fontSize || 20) * 0.8
+        : (marker.fontSize || 20);
+
+markerCtx.font =
+    `${marker.fontWeight || "bold"} ${fontSize}px Arial`;
+
+            markerCtx.textAlign = "center";
+            markerCtx.textBaseline = "middle";
+
+            const metrics =
+                markerCtx.measureText(marker.text);
+
+            // Canvas 實際文字寬度
+            const textWidth =
+    metrics.width;
+
+// Canvas 實際文字高度
+const textHeight =
+    (metrics.actualBoundingBoxAscent || fontSize * 0.8) +
+    (metrics.actualBoundingBoxDescent || fontSize * 0.2);
+
+            // 文字實際範圍
+            const left =
+                screenX - textWidth / 2;
+
+            const right =
+                screenX + textWidth / 2;
+
+            const top =
+                screenY - textHeight / 2;
+
+            const bottom =
+                screenY + textHeight / 2;
+
+            // 滑鼠是否在文字實際範圍
+            if (
+                mouseX >= left &&
+                mouseX <= right &&
+                mouseY >= top &&
+                mouseY <= bottom
+            ) {
+                overLink = true;
+                break;
+            }
+        }
+
+
+        // =========================
+        // ICON
+        // =========================
+
+        if (marker.icon) {
+
+            const screenX =
+                posX + marker.x * scale;
+
+            const screenY =
+                posY + marker.y * scale;
+
+            const distanceX =
+                mouseX - screenX;
+
+            const distanceY =
+                mouseY - screenY;
+
+            const distance =
+                Math.sqrt(
+                    distanceX * distanceX +
+                    distanceY * distanceY
+                );
+
+            const iconSize =
+    currentMapFile === "世界地圖.png"
+        ? 4 * scale
+        : 12 * scale;
+
+if (distance <= iconSize / 2) {
+    overLink = true;
+    break;
+}
+        }
+
+    }
+
+    mapArea.style.cursor =
+        overLink ? "pointer" : "default";
+
+});
+
+mapArea.addEventListener("click", function(event) {
+
+    const rect = mapArea.getBoundingClientRect();
+
+    const mouseX =
+        event.clientX - rect.left;
+
+    const mouseY =
+        event.clientY - rect.top;
+
+    const markers =
+        MARKERS[currentMapFile] || [];
+
+
+    for (const marker of markers) {
+
+        const screenX =
+            posX + marker.x * scale;
+
+        const screenY =
+            posY + marker.y * scale;
+
+        const distanceX =
+            mouseX - screenX;
+
+        const distanceY =
+            mouseY - screenY;
+
+        const distance =
+            Math.sqrt(
+                distanceX * distanceX +
+                distanceY * distanceY
+            );
+
+
+        /* =========================
+           點擊文字 → 切換地圖
+        ========================= */
+
+        if (!marker.icon && marker.linkMap) {
+
+    const fontSize =
+    currentMapFile === "世界地圖.png"
+        ? (marker.fontSize || 20) * 0.8
+        : (marker.fontSize || 20);
+
+    markerCtx.font =
+        `${marker.fontWeight || "bold"} ${fontSize}px Arial`;
+
+    markerCtx.textAlign = "center";
+    markerCtx.textBaseline = "middle";
+
+    const metrics =
+        markerCtx.measureText(marker.text);
+
+    // 文字實際寬度 + 左右各 5px
+    const textWidth =
+    metrics.width;
+
+const textHeight =
+    (metrics.actualBoundingBoxAscent || fontSize * 0.8) +
+    (metrics.actualBoundingBoxDescent || fontSize * 0.2);
+
+    const left =
+        screenX - textWidth / 2;
+
+    const right =
+        screenX + textWidth / 2;
+
+    const top =
+        screenY - textHeight / 2;
+
+    const bottom =
+        screenY + textHeight / 2;
+
+    if (
+        mouseX >= left &&
+        mouseX <= right &&
+        mouseY >= top &&
+        mouseY <= bottom
+    ) {
+
+        currentMapFile =
+            marker.linkMap;
+
+        mainMap.src =
+            marker.linkMap;
+
+        mapItems.forEach(i => {
+
+            i.classList.remove("active");
+
+            if (
+                i.dataset.map ===
+                marker.linkMap
+            ) {
+                i.classList.add("active");
+            }
+
+        });
+
+        return;
+    }
+
+    continue;
+}
+
+
+        /* =========================
+           純文字 → 不做任何事情
+        ========================= */
+
+        if (!marker.icon) {
+            continue;
+        }
+
+
+        /* =========================
+           點擊 ICON
+        ========================= */
+
+        const iconSize =
+    currentMapFile === "世界地圖.png"
+        ? 4 * scale
+        : 12 * scale;
+
+if (distance <= iconSize / 2) {
+
+    marker.clicked =
+        !marker.clicked;
+
+    // 儲存點擊紀錄
+    saveMarkerStates();
+
+    // 更新左側進度條
+    updateMapProgress();
+
+    // 重新繪製 ICON
+    drawMarkers();
+
+    return;
+}
+
+    }
+
+});
+
+/* =========================================
+   滑鼠滾輪縮放
+========================================= */
+function checkMarkerHover(event) {
+
+    const rect = mapArea.getBoundingClientRect();
+
+    const mouseX = event.clientX - rect.left;
+    const mouseY = event.clientY - rect.top;
+
+    const markers = MARKERS[currentMapFile] || [];
+
+    for (const marker of markers) {
+
+        // 純文字不顯示備註
+        if (!marker.icon) {
+            continue;
+        }
+
+        const screenX = posX + marker.x * scale;
+        const screenY = posY + marker.y * scale;
+
+        const distanceX = mouseX - screenX;
+        const distanceY = mouseY - screenY;
+
+        const distance =
+            Math.sqrt(
+                distanceX * distanceX +
+                distanceY * distanceY
+            );
+        const iconSize =
+    currentMapFile === "世界地圖.png"
+        ? 4 * scale
+        : 12 * scale;
+        if (distance <= 9 * scale) {
+
+            markerTooltip.innerHTML = marker.text;
+
+            markerTooltip.style.left =
+                (event.clientX + 15) + "px";
+
+            markerTooltip.style.top =
+                (event.clientY + 15) + "px";
+
+            markerTooltip.style.display = "block";
+
+            return;
+        }
+    }
+
+    markerTooltip.style.display = "none";
+}
+
+
+mapArea.addEventListener("wheel", function(event) {
+
+    event.preventDefault();
+
+
+    /*
+       滑鼠目前位置
+    */
+
+    const rect =
+        mapArea.getBoundingClientRect();
+
+
+    const mouseX =
+        event.clientX - rect.left;
+
+    const mouseY =
+        event.clientY - rect.top;
+
+
+    /*
+       滑鼠所在的原始地圖座標
+    */
+
+    const mapX =
+        (mouseX - posX) / scale;
+
+    const mapY =
+        (mouseY - posY) / scale;
+
+
+    /*
+       滾輪方向
+    */
+
+    const zoomSpeed = 1.15;
+
+
+    if (event.deltaY < 0) {
+
+        scale *= zoomSpeed;
+
+    } else {
+
+        scale /= zoomSpeed;
+
+    }
+
+
+    /*
+       限制縮放倍率
+    */
+
+    scale =
+        Math.max(0.1, Math.min(scale, 10));
+
+
+    /*
+       讓滑鼠位置保持不動
+    */
+
+    posX =
+        mouseX - mapX * scale;
+
+    posY =
+        mouseY - mapY * scale;
+
+
+    updateMap();
+
+});
+
+
+
+/* =========================================
+   左鍵拖曳地圖
+========================================= */
+
+mapArea.addEventListener("mousedown", function(event) {
+
+    /*
+       只允許左鍵
+    */
+
+    if (event.button !== 0) {
+        return;
+    }
+
+
+    isDragging = true;
+
+
+    startMouseX =
+        event.clientX;
+
+    startMouseY =
+        event.clientY;
+
+
+    startPosX =
+        posX;
+
+    startPosY =
+        posY;
+
+
+    mapArea.classList.add("dragging");
+
+});
+
+
+
+document.addEventListener("mousemove", function(event) {
+
+    if (!isDragging) {
+        return;
+    }
+
+
+    const dx =
+        event.clientX - startMouseX;
+
+    const dy =
+        event.clientY - startMouseY;
+
+
+    posX =
+        startPosX + dx;
+
+    posY =
+        startPosY + dy;
+
+
+    updateMap();
+
+});
+
+
+
+document.addEventListener("mouseup", function() {
+
+    isDragging = false;
+
+    mapArea.classList.remove("dragging");
+
+});
+
+
+
+/* =========================================
+   顯示地圖座標
+========================================= */
+
+mapArea.addEventListener("mousemove", function(event) {
+checkMarkerHover(event);
+
+    /*
+       地圖尚未載入
+    */
+
+    if (!mainMap.naturalWidth) {
+        return;
+    }
+
+    /*
+       地圖尚未載入
+    */
+
+    if (!mainMap.naturalWidth) {
+        return;
+    }
+
+
+    const rect =
+        mapArea.getBoundingClientRect();
+
+
+    /*
+       滑鼠相對於地圖區域的位置
+    */
+
+    const mouseX =
+        event.clientX - rect.left;
+
+    const mouseY =
+        event.clientY - rect.top;
+
+
+    /*
+       換算成原始圖片座標
+    */
+
+    const x =
+        Math.floor(
+            (mouseX - posX) / scale
+        );
+
+
+    const y =
+        Math.floor(
+            (mouseY - posY) / scale
+        );
+
+
+    /*
+       確認滑鼠是否真的在圖片範圍內
+    */
+
+    if (
+        x >= 0 &&
+        y >= 0 &&
+        x < mainMap.naturalWidth &&
+        y < mainMap.naturalHeight
+    ) {
+
+        coordinate.innerHTML =
+            "X: " + x +
+            " &nbsp; Y: " + y;
+
+    } else {
+
+        coordinate.innerHTML =
+            "X: - &nbsp; Y: -";
+
+    }
+
+});
+
+
+
+/* =========================================
+   滑鼠離開地圖區域
+========================================= */
+
+mapArea.addEventListener("mouseleave", function() {
+
+    coordinate.innerHTML =
+        "X: - &nbsp; Y: -";
+markerTooltip.style.display = "none";
+
+});
+
+
+
+
+/* =========================================
+   防止瀏覽器拖曳圖片
+========================================= */
+
+mainMap.addEventListener("dragstart", function(event) {
+
+    event.preventDefault();
+
+});
+
+
+
+/* =========================================
+   初始更新
+========================================= */
+
+/* =========================================
+   自動讓整張地圖完整顯示
+========================================= */
+
+function fitMapToScreen() {
+
+    // 確認圖片已經載入
+    if (
+        !mainMap.naturalWidth ||
+        !mainMap.naturalHeight
+    ) {
+        return;
+    }
+
+    // 取得右側地圖區域大小
+    const areaWidth =
+        mapArea.clientWidth;
+
+    const areaHeight =
+        mapArea.clientHeight;
+
+    // 取得原始圖片大小
+    const mapWidth =
+        mainMap.naturalWidth;
+
+    const mapHeight =
+        mainMap.naturalHeight;
+
+    /*
+       計算 X / Y 各自需要的縮放倍率
+    */
+    const scaleX =
+        areaWidth / mapWidth;
+
+    const scaleY =
+        areaHeight / mapHeight;
+
+    /*
+       取比較小的倍率
+       確保整張地圖都能放進畫面
+    */
+    scale =
+        Math.min(scaleX, scaleY);
+    
+
+    // 世界地圖額外放大 2 倍
+       if (currentMapFile === "世界地圖.png") {
+    scale *= 2;
+    }
+
+
+
+    /*
+       最低不要低於 10%
+    */
+    scale =
+        Math.max(scale, 0.1);
+
+    /*
+       計算縮放後的地圖大小
+    */
+    const displayWidth =
+        mapWidth * scale;
+
+    const displayHeight =
+        mapHeight * scale;
+
+    /*
+       讓地圖置中
+    */
+    posX =
+        (areaWidth - displayWidth) / 2;
+
+    posY =
+        (areaHeight - displayHeight) / 2;
+
+    /*
+       更新地圖
+    */
+    updateMap();
+}
+
+
+/* =========================================
+   初始載入
+========================================= */
+
+if (
+    mainMap.complete &&
+    mainMap.naturalWidth
+) {
+
+    fitMapToScreen();
+    resizeMarkerCanvas();
+
+} else {
+
+    updateMap();
+
+}
+
+
+/* =========================================
+   視窗大小改變時重新適應
+========================================= */
+
+window.addEventListener(
+    "resize",
+    function() {
+
+        fitMapToScreen();
+        resizeMarkerCanvas();
+    }
+);
+
+</script>
+
+</body>
+</html>
+
